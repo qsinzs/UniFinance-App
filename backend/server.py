@@ -313,6 +313,21 @@ class GroupBudgetCreate(BaseModel):
     total_budget: float
     members: List[str] = []  # user_ids
 
+# ==================== REFERRAL & ACADEMIC MODELS ====================
+class ReferralCreate(BaseModel):
+    referral_code: str
+
+class AcademicRecordCreate(BaseModel):
+    record_type: str  # "exam", "attendance", "grade"
+    subject: str
+    date: datetime
+    value: Optional[float] = None  # grade percentage or attendance hours
+    notes: Optional[str] = None
+
+class BankConnectionCreate(BaseModel):
+    bank_name: str
+    account_type: str  # "current", "savings"
+
 # ==================== PASSWORD HELPERS ====================
 def hash_password(password: str) -> str:
     salt = bcrypt.gensalt()
@@ -1923,11 +1938,685 @@ async def get_chat_history(request: Request, limit: int = 20):
 # ==================== HEALTH CHECK ====================
 @api_router.get("/")
 async def root():
-    return {"message": "UniFinance API", "status": "healthy", "version": "2.0"}
+    return {"message": "UniFinance API", "status": "healthy", "version": "3.0"}
 
 @api_router.get("/health")
 async def health_check():
     return {"status": "healthy"}
+
+# ==================== REFERRAL SYSTEM ====================
+@api_router.get("/referral/code")
+async def get_referral_code(request: Request):
+    user = await get_current_user(request)
+    
+    # Check if user has a referral code
+    existing = await db.referral_codes.find_one({"user_id": user["user_id"]}, {"_id": 0})
+    if existing:
+        return existing
+    
+    # Generate new referral code
+    code = f"UNI{user['user_id'][-6:].upper()}{secrets.token_hex(2).upper()}"
+    referral_doc = {
+        "referral_id": f"ref_{uuid.uuid4().hex[:12]}",
+        "user_id": user["user_id"],
+        "referral_code": code,
+        "uses": 0,
+        "rewards_earned": 0,
+        "created_at": datetime.now(timezone.utc)
+    }
+    await db.referral_codes.insert_one(referral_doc)
+    referral_doc.pop("_id", None)
+    return referral_doc
+
+@api_router.post("/referral/apply")
+async def apply_referral_code(data: ReferralCreate, request: Request, background_tasks: BackgroundTasks):
+    user = await get_current_user(request)
+    
+    # Check if user already used a referral
+    if user.get("referred_by"):
+        raise HTTPException(status_code=400, detail="You've already used a referral code")
+    
+    # Find referral code
+    referral = await db.referral_codes.find_one({"referral_code": data.referral_code.upper()})
+    if not referral:
+        raise HTTPException(status_code=404, detail="Invalid referral code")
+    
+    # Can't use own code
+    if referral["user_id"] == user["user_id"]:
+        raise HTTPException(status_code=400, detail="You can't use your own referral code")
+    
+    # Apply referral - invitee gets 2 months for price of 1 (stored as credit)
+    await db.users.update_one(
+        {"user_id": user["user_id"]},
+        {"$set": {
+            "referred_by": referral["user_id"],
+            "referral_credit_months": 1,  # 1 free month (2 for 1)
+            "referral_applied_at": datetime.now(timezone.utc)
+        }}
+    )
+    
+    # Update referral stats
+    await db.referral_codes.update_one(
+        {"referral_code": data.referral_code.upper()},
+        {"$inc": {"uses": 1}}
+    )
+    
+    # Notify inviter about the referral
+    inviter = await db.users.find_one({"user_id": referral["user_id"]}, {"_id": 0})
+    if inviter:
+        background_tasks.add_task(
+            send_notification_email,
+            inviter["email"],
+            "Someone used your referral code!",
+            f"{user['name']} signed up using your referral code. You'll get 1 free month when they subscribe to Student Premium!"
+        )
+    
+    return {"message": "Referral code applied! You'll get 2 months for the price of 1 when you subscribe.", "credit_months": 1}
+
+@api_router.post("/referral/claim-reward")
+async def claim_referral_reward(request: Request):
+    """Called when invitee subscribes to student premium - gives inviter 1 free month"""
+    user = await get_current_user(request)
+    
+    if not user.get("referred_by"):
+        raise HTTPException(status_code=400, detail="No referral to claim")
+    
+    # Check if invitee has student premium subscription
+    if user.get("subscription_tier") != "student_premium":
+        raise HTTPException(status_code=400, detail="Invitee must have student premium subscription")
+    
+    # Check if reward already claimed
+    existing_reward = await db.referral_rewards.find_one({
+        "invitee_id": user["user_id"],
+        "claimed": True
+    })
+    if existing_reward:
+        raise HTTPException(status_code=400, detail="Reward already claimed")
+    
+    # Give inviter 1 free month
+    inviter_id = user["referred_by"]
+    await db.users.update_one(
+        {"user_id": inviter_id},
+        {"$inc": {"referral_free_months": 1}}
+    )
+    
+    # Update referral code stats
+    await db.referral_codes.update_one(
+        {"user_id": inviter_id},
+        {"$inc": {"rewards_earned": 1}}
+    )
+    
+    # Record the reward
+    await db.referral_rewards.insert_one({
+        "reward_id": f"reward_{uuid.uuid4().hex[:12]}",
+        "inviter_id": inviter_id,
+        "invitee_id": user["user_id"],
+        "claimed": True,
+        "claimed_at": datetime.now(timezone.utc)
+    })
+    
+    return {"message": "Referral reward claimed! Inviter gets 1 free month."}
+
+@api_router.get("/referral/stats")
+async def get_referral_stats(request: Request):
+    user = await get_current_user(request)
+    
+    referral = await db.referral_codes.find_one({"user_id": user["user_id"]}, {"_id": 0})
+    if not referral:
+        return {"referral_code": None, "uses": 0, "rewards_earned": 0, "free_months": 0}
+    
+    free_months = user.get("referral_free_months", 0)
+    
+    return {
+        "referral_code": referral["referral_code"],
+        "uses": referral["uses"],
+        "rewards_earned": referral["rewards_earned"],
+        "free_months": free_months
+    }
+
+# ==================== OPEN BANKING (MOCK) ====================
+@api_router.get("/banking/providers")
+async def get_banking_providers():
+    """Get list of supported banks (mock)"""
+    providers = [
+        {"id": "barclays", "name": "Barclays", "logo": "🏦", "supported": True},
+        {"id": "hsbc", "name": "HSBC", "logo": "🏦", "supported": True},
+        {"id": "lloyds", "name": "Lloyds Bank", "logo": "🏦", "supported": True},
+        {"id": "natwest", "name": "NatWest", "logo": "🏦", "supported": True},
+        {"id": "santander", "name": "Santander", "logo": "🏦", "supported": True},
+        {"id": "monzo", "name": "Monzo", "logo": "💳", "supported": True},
+        {"id": "starling", "name": "Starling Bank", "logo": "💳", "supported": True},
+        {"id": "revolut", "name": "Revolut", "logo": "💳", "supported": True},
+        {"id": "tsb", "name": "TSB", "logo": "🏦", "supported": True},
+        {"id": "nationwide", "name": "Nationwide", "logo": "🏦", "supported": True},
+    ]
+    return providers
+
+@api_router.post("/banking/connect")
+async def connect_bank(data: BankConnectionCreate, request: Request):
+    """Mock bank connection - simulates TrueLayer/Plaid flow"""
+    user = await get_current_user(request)
+    
+    connection_id = f"bank_{uuid.uuid4().hex[:12]}"
+    
+    # Generate mock account data
+    account_number = f"****{secrets.randbelow(9000) + 1000}"
+    balance = round(500 + secrets.randbelow(2000) + secrets.randbelow(100) / 100, 2)
+    
+    connection_doc = {
+        "connection_id": connection_id,
+        "user_id": user["user_id"],
+        "bank_name": data.bank_name,
+        "account_type": data.account_type,
+        "account_number": account_number,
+        "balance": balance,
+        "last_synced": datetime.now(timezone.utc),
+        "status": "connected",
+        "created_at": datetime.now(timezone.utc)
+    }
+    await db.bank_connections.insert_one(connection_doc)
+    
+    # Generate some mock transactions
+    import random
+    categories = ["food", "transport", "entertainment", "groceries", "subscriptions"]
+    descriptions = {
+        "food": ["Nando's", "McDonald's", "Tesco Meal Deal", "Costa Coffee", "Domino's Pizza"],
+        "transport": ["Uber", "Bus Pass", "Train Ticket", "Lime Scooter"],
+        "entertainment": ["Netflix", "Spotify", "Cinema", "Gaming"],
+        "groceries": ["Tesco", "Sainsbury's", "Aldi", "Lidl", "Co-op"],
+        "subscriptions": ["Amazon Prime Student", "Apple Music", "Gym Membership"]
+    }
+    
+    for i in range(10):
+        cat = random.choice(categories)
+        desc = random.choice(descriptions[cat])
+        amount = round(random.uniform(2, 50), 2)
+        days_ago = random.randint(1, 30)
+        
+        await db.transactions.insert_one({
+            "transaction_id": f"txn_{uuid.uuid4().hex[:12]}",
+            "user_id": user["user_id"],
+            "amount": amount,
+            "description": desc,
+            "transaction_type": "expense",
+            "category": cat,
+            "date": datetime.now(timezone.utc) - timedelta(days=days_ago),
+            "is_recurring": False,
+            "source": "bank_import",
+            "bank_connection_id": connection_id,
+            "created_at": datetime.now(timezone.utc)
+        })
+    
+    connection_doc.pop("_id", None)
+    return {"message": "Bank connected successfully!", "connection": connection_doc, "transactions_imported": 10}
+
+@api_router.get("/banking/connections")
+async def get_bank_connections(request: Request):
+    user = await get_current_user(request)
+    
+    connections = await db.bank_connections.find(
+        {"user_id": user["user_id"]},
+        {"_id": 0}
+    ).to_list(10)
+    
+    return connections
+
+@api_router.post("/banking/sync/{connection_id}")
+async def sync_bank_transactions(connection_id: str, request: Request):
+    """Mock sync - generates a few new transactions"""
+    user = await get_current_user(request)
+    
+    connection = await db.bank_connections.find_one({
+        "connection_id": connection_id,
+        "user_id": user["user_id"]
+    })
+    
+    if not connection:
+        raise HTTPException(status_code=404, detail="Bank connection not found")
+    
+    import random
+    categories = ["food", "transport", "groceries"]
+    new_txns = random.randint(1, 3)
+    
+    for i in range(new_txns):
+        cat = random.choice(categories)
+        amount = round(random.uniform(2, 30), 2)
+        
+        await db.transactions.insert_one({
+            "transaction_id": f"txn_{uuid.uuid4().hex[:12]}",
+            "user_id": user["user_id"],
+            "amount": amount,
+            "description": f"Bank Import - {cat.title()}",
+            "transaction_type": "expense",
+            "category": cat,
+            "date": datetime.now(timezone.utc),
+            "is_recurring": False,
+            "source": "bank_import",
+            "bank_connection_id": connection_id,
+            "created_at": datetime.now(timezone.utc)
+        })
+    
+    # Update last synced
+    await db.bank_connections.update_one(
+        {"connection_id": connection_id},
+        {"$set": {"last_synced": datetime.now(timezone.utc)}}
+    )
+    
+    return {"message": f"Synced {new_txns} new transactions"}
+
+@api_router.delete("/banking/connections/{connection_id}")
+async def disconnect_bank(connection_id: str, request: Request):
+    user = await get_current_user(request)
+    
+    await db.bank_connections.delete_one({
+        "connection_id": connection_id,
+        "user_id": user["user_id"]
+    })
+    
+    return {"message": "Bank disconnected"}
+
+# ==================== ACADEMIC TRACKING ====================
+@api_router.post("/academic/records")
+async def create_academic_record(data: AcademicRecordCreate, request: Request):
+    user = await get_current_user(request)
+    
+    record_id = f"acad_{uuid.uuid4().hex[:12]}"
+    record_doc = {
+        "record_id": record_id,
+        "user_id": user["user_id"],
+        "record_type": data.record_type,
+        "subject": data.subject,
+        "date": data.date,
+        "value": data.value,
+        "notes": data.notes,
+        "created_at": datetime.now(timezone.utc)
+    }
+    await db.academic_records.insert_one(record_doc)
+    
+    record_doc.pop("_id", None)
+    return record_doc
+
+@api_router.get("/academic/records")
+async def get_academic_records(request: Request, record_type: Optional[str] = None):
+    user = await get_current_user(request)
+    
+    query = {"user_id": user["user_id"]}
+    if record_type:
+        query["record_type"] = record_type
+    
+    records = await db.academic_records.find(query, {"_id": 0}).sort("date", -1).to_list(100)
+    return records
+
+@api_router.delete("/academic/records/{record_id}")
+async def delete_academic_record(record_id: str, request: Request):
+    user = await get_current_user(request)
+    
+    await db.academic_records.delete_one({
+        "record_id": record_id,
+        "user_id": user["user_id"]
+    })
+    
+    return {"message": "Record deleted"}
+
+@api_router.get("/academic/correlation")
+async def get_academic_finance_correlation(request: Request):
+    """Correlate academic performance with spending patterns"""
+    user = await get_current_user(request)
+    
+    if user.get("subscription_tier") == "free":
+        raise HTTPException(status_code=403, detail="Premium feature")
+    
+    # Get academic records
+    records = await db.academic_records.find(
+        {"user_id": user["user_id"]},
+        {"_id": 0}
+    ).sort("date", -1).to_list(100)
+    
+    # Get transactions
+    now = datetime.now(timezone.utc)
+    start_date = now - timedelta(days=90)
+    
+    transactions = await db.transactions.find({
+        "user_id": user["user_id"],
+        "transaction_type": "expense",
+        "date": {"$gte": start_date}
+    }, {"_id": 0}).to_list(500)
+    
+    # Group by week for correlation
+    weekly_data = {}
+    
+    for txn in transactions:
+        week_key = txn["date"].strftime("%Y-W%W")
+        if week_key not in weekly_data:
+            weekly_data[week_key] = {"spending": 0, "exams": 0, "grades": [], "attendance": 0}
+        weekly_data[week_key]["spending"] += txn["amount"]
+    
+    for record in records:
+        week_key = record["date"].strftime("%Y-W%W")
+        if week_key not in weekly_data:
+            weekly_data[week_key] = {"spending": 0, "exams": 0, "grades": [], "attendance": 0}
+        
+        if record["record_type"] == "exam":
+            weekly_data[week_key]["exams"] += 1
+            if record.get("value"):
+                weekly_data[week_key]["grades"].append(record["value"])
+        elif record["record_type"] == "attendance":
+            weekly_data[week_key]["attendance"] += record.get("value", 0)
+    
+    # Calculate averages
+    for week in weekly_data:
+        grades = weekly_data[week]["grades"]
+        weekly_data[week]["avg_grade"] = sum(grades) / len(grades) if grades else None
+        del weekly_data[week]["grades"]
+    
+    # Generate insights
+    insights = []
+    
+    # Find exam weeks vs spending
+    exam_weeks = [w for w, d in weekly_data.items() if d["exams"] > 0]
+    non_exam_weeks = [w for w, d in weekly_data.items() if d["exams"] == 0]
+    
+    if exam_weeks and non_exam_weeks:
+        exam_avg = sum(weekly_data[w]["spending"] for w in exam_weeks) / len(exam_weeks)
+        non_exam_avg = sum(weekly_data[w]["spending"] for w in non_exam_weeks) / len(non_exam_weeks)
+        
+        if exam_avg > non_exam_avg * 1.2:
+            insights.append("You tend to spend 20%+ more during exam weeks - consider meal prepping before exams")
+        elif exam_avg < non_exam_avg * 0.8:
+            insights.append("Great job! You spend less during exam weeks, staying focused")
+    
+    # Check attendance vs spending
+    high_attendance = [w for w, d in weekly_data.items() if d["attendance"] >= 15]
+    low_attendance = [w for w, d in weekly_data.items() if 0 < d["attendance"] < 10]
+    
+    if high_attendance and low_attendance:
+        high_spend = sum(weekly_data[w]["spending"] for w in high_attendance) / len(high_attendance)
+        low_spend = sum(weekly_data[w]["spending"] for w in low_attendance) / len(low_attendance)
+        
+        if low_spend > high_spend * 1.3:
+            insights.append("Weeks with lower attendance correlate with higher spending - stay engaged!")
+    
+    return {
+        "weekly_data": [{"week": k, **v} for k, v in sorted(weekly_data.items())],
+        "insights": insights if insights else ["Keep tracking to see patterns between your academics and spending!"],
+        "total_exams": sum(1 for r in records if r["record_type"] == "exam"),
+        "avg_grade": sum(r["value"] for r in records if r["record_type"] == "exam" and r.get("value")) / max(1, sum(1 for r in records if r["record_type"] == "exam" and r.get("value"))) if any(r["record_type"] == "exam" and r.get("value") for r in records) else None,
+        "total_attendance_hours": sum(r.get("value", 0) for r in records if r["record_type"] == "attendance")
+    }
+
+# ==================== ENHANCED DISCOUNTS (UNiDAYS/StudentBeans Style) ====================
+@api_router.get("/discounts")
+async def get_student_discounts(request: Request, category: Optional[str] = None, online_only: bool = False):
+    user = await get_current_user(request)
+    
+    # Enhanced mock discount data (UNiDAYS/StudentBeans style)
+    discounts = [
+        # Subscriptions
+        {"merchant_id": "d1", "name": "Amazon Prime Student", "category": "subscriptions", "discount_percent": 50, "description": "6-month free trial + 50% off Prime membership", "online": True, "code": "STUDENT50", "provider": "UNiDAYS", "verified": True, "expires": "2026-12-31"},
+        {"merchant_id": "d2", "name": "Spotify Premium", "category": "subscriptions", "discount_percent": 50, "description": "Student Premium at £5.99/mo includes Hulu", "online": True, "provider": "Direct", "verified": True},
+        {"merchant_id": "d3", "name": "Apple Music", "category": "subscriptions", "discount_percent": 50, "description": "£5.99/mo for students, includes Apple TV+", "online": True, "provider": "UNiDAYS", "verified": True},
+        {"merchant_id": "d4", "name": "YouTube Premium", "category": "subscriptions", "discount_percent": 40, "description": "£7.99/mo student rate", "online": True, "provider": "Direct", "verified": True},
+        {"merchant_id": "d5", "name": "Adobe Creative Cloud", "category": "subscriptions", "discount_percent": 60, "description": "All apps for £16.24/mo", "online": True, "provider": "Direct", "verified": True},
+        
+        # Fashion
+        {"merchant_id": "d6", "name": "ASOS", "category": "clothing", "discount_percent": 10, "description": "10% off everything with UNiDAYS", "online": True, "provider": "UNiDAYS", "verified": True},
+        {"merchant_id": "d7", "name": "Boohoo", "category": "clothing", "discount_percent": 55, "description": "55% off with StudentBeans", "online": True, "code": "STUDENT55", "provider": "StudentBeans", "verified": True},
+        {"merchant_id": "d8", "name": "PrettyLittleThing", "category": "clothing", "discount_percent": 55, "description": "Up to 55% student discount", "online": True, "provider": "StudentBeans", "verified": True},
+        {"merchant_id": "d9", "name": "Nike", "category": "clothing", "discount_percent": 10, "description": "10% off full price items", "online": True, "provider": "UNiDAYS", "verified": True},
+        {"merchant_id": "d10", "name": "Adidas", "category": "clothing", "discount_percent": 20, "description": "20% off online orders", "online": True, "provider": "UNiDAYS", "verified": True},
+        
+        # Food & Drink
+        {"merchant_id": "d11", "name": "McDonald's", "category": "food", "discount_percent": 0, "description": "Free cheeseburger or McFlurry with any meal", "online": False, "location": "Any UK store", "provider": "Student App", "verified": True},
+        {"merchant_id": "d12", "name": "Nando's", "category": "food", "discount_percent": 20, "description": "20% off main meals Mon-Thu", "online": False, "provider": "NUS/TOTUM", "verified": True},
+        {"merchant_id": "d13", "name": "Pizza Hut", "category": "food", "discount_percent": 25, "description": "25% off when you spend £25+", "online": True, "code": "STUDENT25", "provider": "StudentBeans", "verified": True},
+        {"merchant_id": "d14", "name": "Domino's", "category": "food", "discount_percent": 35, "description": "35% off when you spend £25+", "online": True, "provider": "UNiDAYS", "verified": True},
+        {"merchant_id": "d15", "name": "Greggs", "category": "food", "discount_percent": 10, "description": "10% off with app", "online": False, "provider": "Greggs App", "verified": True},
+        
+        # Entertainment
+        {"merchant_id": "d16", "name": "Cineworld", "category": "entertainment", "discount_percent": 25, "description": "25% off tickets any day", "online": True, "provider": "NUS/TOTUM", "verified": True},
+        {"merchant_id": "d17", "name": "Odeon", "category": "entertainment", "discount_percent": 25, "description": "Student tickets from £7", "online": True, "provider": "Direct", "verified": True},
+        {"merchant_id": "d18", "name": "Vue", "category": "entertainment", "discount_percent": 25, "description": "Super Saver tickets for students", "online": True, "provider": "Direct", "verified": True},
+        {"merchant_id": "d19", "name": "Thorpe Park", "category": "entertainment", "discount_percent": 40, "description": "40% off entry", "online": True, "provider": "UNiDAYS", "verified": True},
+        
+        # Tech
+        {"merchant_id": "d20", "name": "Apple", "category": "tech", "discount_percent": 10, "description": "Education pricing on Mac & iPad", "online": True, "provider": "Direct", "verified": True},
+        {"merchant_id": "d21", "name": "Microsoft Office 365", "category": "tech", "discount_percent": 100, "description": "Free with student email", "online": True, "provider": "Direct", "verified": True},
+        {"merchant_id": "d22", "name": "Samsung", "category": "tech", "discount_percent": 15, "description": "15% off phones & tablets", "online": True, "provider": "UNiDAYS", "verified": True},
+        
+        # Groceries
+        {"merchant_id": "d23", "name": "Co-op", "category": "groceries", "discount_percent": 10, "description": "10% off with NUS card", "online": False, "provider": "NUS/TOTUM", "verified": True},
+        {"merchant_id": "d24", "name": "Uber Eats", "category": "food", "discount_percent": 20, "description": "20% off first 5 orders", "online": True, "code": "STUDENT20", "provider": "UNiDAYS", "verified": True},
+        
+        # Health & Fitness
+        {"merchant_id": "d25", "name": "The Gym Group", "category": "health", "discount_percent": 20, "description": "Student membership from £14.99/mo", "online": True, "provider": "Direct", "verified": True},
+        {"merchant_id": "d26", "name": "PureGym", "category": "health", "discount_percent": 15, "description": "Student discount on memberships", "online": True, "provider": "Direct", "verified": True},
+        {"merchant_id": "d27", "name": "Boots", "category": "health", "discount_percent": 10, "description": "10% off selected items", "online": True, "provider": "NUS/TOTUM", "verified": True},
+        
+        # Travel
+        {"merchant_id": "d28", "name": "16-25 Railcard", "category": "transport", "discount_percent": 33, "description": "1/3 off rail fares for £30/year", "online": True, "provider": "Direct", "verified": True},
+        {"merchant_id": "d29", "name": "National Express", "category": "transport", "discount_percent": 30, "description": "Up to 30% off coach travel", "online": True, "provider": "NUS/TOTUM", "verified": True},
+        {"merchant_id": "d30", "name": "Megabus", "category": "transport", "discount_percent": 10, "description": "10% off bookings", "online": True, "provider": "StudentBeans", "verified": True},
+    ]
+    
+    if category:
+        discounts = [d for d in discounts if d["category"] == category]
+    if online_only:
+        discounts = [d for d in discounts if d["online"]]
+    
+    return discounts
+
+@api_router.get("/discounts/categories")
+async def get_discount_categories():
+    return [
+        {"id": "subscriptions", "name": "Subscriptions", "icon": "📱"},
+        {"id": "clothing", "name": "Fashion", "icon": "👕"},
+        {"id": "food", "name": "Food & Drink", "icon": "🍔"},
+        {"id": "entertainment", "name": "Entertainment", "icon": "🎬"},
+        {"id": "tech", "name": "Tech", "icon": "💻"},
+        {"id": "groceries", "name": "Groceries", "icon": "🛒"},
+        {"id": "health", "name": "Health & Fitness", "icon": "💪"},
+        {"id": "transport", "name": "Travel", "icon": "🚂"},
+    ]
+
+# ==================== GROUP/SOCIETY BUDGETS ====================
+@api_router.post("/groups")
+async def create_group_budget(data: GroupBudgetCreate, request: Request):
+    user = await get_current_user(request)
+    
+    if user.get("subscription_tier") == "free":
+        raise HTTPException(status_code=403, detail="Premium feature")
+    
+    group_id = f"group_{uuid.uuid4().hex[:12]}"
+    invite_code = f"GRP{secrets.token_hex(4).upper()}"
+    
+    group_doc = {
+        "group_id": group_id,
+        "owner_id": user["user_id"],
+        "name": data.name,
+        "description": data.description,
+        "total_budget": data.total_budget,
+        "spent": 0.0,
+        "members": [{"user_id": user["user_id"], "name": user["name"], "role": "admin"}],
+        "invite_code": invite_code,
+        "created_at": datetime.now(timezone.utc)
+    }
+    await db.group_budgets.insert_one(group_doc)
+    
+    group_doc.pop("_id", None)
+    return group_doc
+
+@api_router.post("/groups/join")
+async def join_group(request: Request):
+    user = await get_current_user(request)
+    data = await request.json()
+    invite_code = data.get("invite_code", "").upper()
+    
+    group = await db.group_budgets.find_one({"invite_code": invite_code})
+    if not group:
+        raise HTTPException(status_code=404, detail="Invalid invite code")
+    
+    # Check if already member
+    if any(m["user_id"] == user["user_id"] for m in group["members"]):
+        raise HTTPException(status_code=400, detail="Already a member")
+    
+    # Add member
+    await db.group_budgets.update_one(
+        {"group_id": group["group_id"]},
+        {"$push": {"members": {"user_id": user["user_id"], "name": user["name"], "role": "member"}}}
+    )
+    
+    return {"message": f"Joined {group['name']}!", "group_id": group["group_id"]}
+
+@api_router.get("/groups")
+async def get_groups(request: Request):
+    user = await get_current_user(request)
+    
+    groups = await db.group_budgets.find(
+        {"members.user_id": user["user_id"]},
+        {"_id": 0}
+    ).to_list(20)
+    
+    return groups
+
+@api_router.get("/groups/{group_id}")
+async def get_group(group_id: str, request: Request):
+    user = await get_current_user(request)
+    
+    group = await db.group_budgets.find_one({"group_id": group_id}, {"_id": 0})
+    if not group:
+        raise HTTPException(status_code=404, detail="Group not found")
+    
+    if not any(m["user_id"] == user["user_id"] for m in group["members"]):
+        raise HTTPException(status_code=403, detail="Not a member")
+    
+    # Get expenses
+    expenses = await db.group_expenses.find(
+        {"group_id": group_id},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(50)
+    
+    group["expenses"] = expenses
+    return group
+
+@api_router.post("/groups/{group_id}/expenses")
+async def add_group_expense(group_id: str, request: Request):
+    user = await get_current_user(request)
+    data = await request.json()
+    
+    group = await db.group_budgets.find_one({"group_id": group_id})
+    if not group:
+        raise HTTPException(status_code=404, detail="Group not found")
+    
+    if not any(m["user_id"] == user["user_id"] for m in group["members"]):
+        raise HTTPException(status_code=403, detail="Not a member")
+    
+    expense_id = f"gexp_{uuid.uuid4().hex[:12]}"
+    expense_doc = {
+        "expense_id": expense_id,
+        "group_id": group_id,
+        "added_by": user["user_id"],
+        "added_by_name": user["name"],
+        "amount": data["amount"],
+        "description": data["description"],
+        "category": data.get("category", "other"),
+        "created_at": datetime.now(timezone.utc)
+    }
+    await db.group_expenses.insert_one(expense_doc)
+    
+    # Update group spent
+    await db.group_budgets.update_one(
+        {"group_id": group_id},
+        {"$inc": {"spent": data["amount"]}}
+    )
+    
+    expense_doc.pop("_id", None)
+    return expense_doc
+
+# ==================== TERMS OF SERVICE ====================
+@api_router.get("/legal/terms")
+async def get_terms_of_service():
+    return {
+        "version": "1.0",
+        "last_updated": "2026-03-28",
+        "terms": """
+# UniFinance Terms of Service
+
+## 1. Agreement to Terms
+By accessing or using UniFinance, you agree to be bound by these Terms of Service.
+
+## 2. License to Use
+UniFinance grants you a limited, non-exclusive, non-transferable license to access and use the Service for personal, non-commercial purposes. **You do not own the software - you are only paying for the right to use it.**
+
+## 3. Subscription and Payments
+- Free tier: Basic features at no cost
+- Student Premium: £2.49/month (requires .ac.uk verification)
+- Premium: £4.99/month
+
+### 3.1 Referral Program
+- Inviters receive 1 free month when their invitee subscribes to Student Premium
+- Invitees receive 2 months for the price of 1 on their first subscription
+
+## 4. Refund Policy
+**NO REFUNDS WILL BE PROVIDED UNDER ANY CIRCUMSTANCES**, including but not limited to:
+- Service discontinuation
+- Website shutdown
+- Feature changes or removal
+- Account termination
+- Technical issues
+
+By subscribing, you acknowledge and accept that all payments are final and non-refundable.
+
+## 5. Service Availability
+UniFinance is provided "as is" without warranties. We reserve the right to:
+- Modify or discontinue features
+- Suspend or terminate the service
+- Change pricing with notice
+
+## 6. User Responsibilities
+You are responsible for:
+- Maintaining account security
+- Accuracy of financial data entered
+- Compliance with applicable laws
+
+## 7. Data Protection
+We comply with UK GDPR. Your financial data is encrypted and protected.
+
+## 8. Limitation of Liability
+UniFinance shall not be liable for any indirect, incidental, or consequential damages arising from use of the service.
+
+## 9. Changes to Terms
+We may update these terms at any time. Continued use constitutes acceptance.
+
+## 10. Contact
+For questions: support@unifinance.com
+
+---
+© 2026 UniFinance. All rights reserved.
+""",
+        "key_points": [
+            "You are licensing the software, not purchasing it",
+            "No refunds under any circumstances",
+            "Service may be discontinued at any time",
+            "All payments are final"
+        ]
+    }
+
+@api_router.post("/legal/accept-terms")
+async def accept_terms(request: Request):
+    user = await get_current_user(request)
+    
+    await db.users.update_one(
+        {"user_id": user["user_id"]},
+        {"$set": {
+            "terms_accepted": True,
+            "terms_accepted_at": datetime.now(timezone.utc),
+            "terms_version": "1.0"
+        }}
+    )
+    
+    return {"message": "Terms accepted"}
+
+# ==================== HEALTH CHECK ====================
 
 # ==================== STARTUP ====================
 @app.on_event("startup")
