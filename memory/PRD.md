@@ -15,12 +15,12 @@ Build a comprehensive student budgeting app (UniFinance) for UK university stude
 - Exam mode (restrict non-essential spending reminders)
 - Mobile responsive design
 - Freemium model with premium subscription (50% off for verified students)
-
-## Competitor Analysis
-- **Mint**: General budgeting, not student-focused
-- **YNAB**: Monthly planning, paid, not student-friendly
-- **Emma**: Subscription tracking, no semester planning
-- **Our Advantage**: Student-specific features, semester-based, .ac.uk verification discounts
+- Academic performance x finance correlation tracking
+- Group/society budgeting tools
+- Mocked Open Banking integration
+- Referral programme (inviter: 1 free month, invitee: 2 for 1)
+- Terms of Service (no refunds, software license only)
+- Custom Price Tracker (user-defined products, venues, day-based pricing)
 
 ## User Personas
 1. **Free Tier Student**: Basic budgeting, 3 budgets, 1 savings goal
@@ -35,9 +35,9 @@ Build a comprehensive student budgeting app (UniFinance) for UK university stude
 - **AI**: OpenAI GPT-5.2 via emergentintegrations
 - **Auth**: JWT + Emergent Google OAuth
 
-## Features Implemented (March 2026)
+## Features Implemented
 
-### Core Features
+### Core Features (March 2026)
 - [x] Email/password + Google OAuth authentication
 - [x] Student email verification (.ac.uk domains)
 - [x] Transaction tracking (income/expense with categories)
@@ -45,136 +45,97 @@ Build a comprehensive student budgeting app (UniFinance) for UK university stude
 - [x] Savings goals with contributions
 
 ### UniFinance Unique Features
-- [x] **Semester-Based Budgeting**: Plan finances around academic terms
-- [x] **Loan Stretch Calculator**: Predict when money runs out based on spending
-- [x] **AI Budget Coach**: Chat interface for personalized advice (Premium)
-- [x] **Housemate Bill Splitting**: Create houses, add bills, split equally
-- [x] **Student Discounts**: Mock database of UK student deals
-- [x] **Local Cost Database**: Compare living costs across UK universities
-- [x] **Guardian Access**: Create shareable links (limited/full access)
-- [x] **Recurring Transactions**: Set up repeating income/expenses
-- [x] **Exam Mode**: Toggle to reduce non-essential notifications
-- [x] **CSV Export**: Download transactions and monthly summaries (Premium)
-- [x] **Email Notifications**: Budget alerts, bill reminders (mocked)
+- [x] Semester-Based Budgeting
+- [x] Loan Stretch Calculator
+- [x] AI Budget Coach (Premium)
+- [x] Housemate Bill Splitting
+- [x] Student Discounts (Mocked UNiDAYS/StudentBeans)
+- [x] Local Cost Database (UK universities)
+- [x] Guardian Access (shareable links)
+- [x] Recurring Transactions
+- [x] Exam Mode
+- [x] CSV Export (Premium)
+- [x] Email Notifications (mocked)
+
+### New Features (March 28, 2026)
+- [x] Academic Tracker (exams, grades, attendance + finance correlation)
+- [x] Group/Society Budgets (create groups, invite codes, shared expenses)
+- [x] Open Banking (mocked TrueLayer/Plaid-style bank connection)
+- [x] Referral Programme (inviter: 1 free month, invitee: 2-for-1)
+- [x] Terms of Service (no refunds clause, accept flow)
+- [x] Custom Price Tracker (venue/day-based price comparison)
 
 ### Mobile Responsive
 - [x] Collapsible sidebar on mobile
 - [x] Hamburger menu navigation
 - [x] Cards stack vertically on small screens
-- [x] Touch-friendly UI
 
 ## API Endpoints
 
 ### Auth
-- POST /api/auth/register
-- POST /api/auth/login
-- POST /api/auth/logout
+- POST /api/auth/register, /api/auth/login, /api/auth/logout, /api/auth/refresh
 - GET /api/auth/me
 - POST /api/auth/session (Google OAuth)
 
-### User
-- POST /api/user/verify-student
-- POST /api/user/upgrade
-- POST /api/user/exam-mode
-- PUT /api/user/notifications
-- PUT /api/user/university
+### Transactions & Budgets
+- POST/GET /api/transactions, DELETE /api/transactions/{id}
+- POST/GET /api/budgets
+- POST/GET /api/recurring-transactions
+- GET /api/export/transactions, /api/export/summary
 
-### Transactions
-- POST /api/transactions
-- GET /api/transactions
-- DELETE /api/transactions/{id}
-- POST /api/recurring-transactions
-- GET /api/recurring-transactions
-
-### Budgets
-- POST /api/budgets
-- GET /api/budgets
-
-### Semester Budgets
-- POST /api/semester-budgets
-- GET /api/semester-budgets
-- GET /api/semester-budgets/current
+### Semester & Savings
+- POST/GET /api/semester-budgets, GET /api/semester-budgets/current
 - POST /api/loan-stretch
+- POST/GET /api/savings-goals, POST /api/savings-goals/{id}/contribute, DELETE /api/savings-goals/{id}
 
-### Savings Goals
-- POST /api/savings-goals
-- GET /api/savings-goals
-- POST /api/savings-goals/{id}/contribute
-- DELETE /api/savings-goals/{id}
+### Housemates & Guardian
+- POST/GET /api/houses, POST /api/houses/{id}/bills, GET /api/houses/{id}/bills, POST /api/bills/{id}/pay
+- POST/GET /api/guardian-links, DELETE /api/guardian-links/{id}, GET /api/guardian/view/{token}
 
-### Housemates
-- POST /api/houses
-- GET /api/houses
-- POST /api/houses/{id}/bills
-- GET /api/houses/{id}/bills
-- POST /api/bills/{id}/pay
+### Academic & Groups
+- POST/GET/DELETE /api/academic/records, GET /api/academic/correlation
+- POST /api/groups, POST /api/groups/join, GET /api/groups, GET /api/groups/{id}, POST /api/groups/{id}/expenses
 
-### Guardian
-- POST /api/guardian-links
-- GET /api/guardian-links
-- DELETE /api/guardian-links/{id}
-- GET /api/guardian/view/{token} (public)
+### Banking & Referral
+- GET /api/banking/providers, POST /api/banking/connect, GET /api/banking/connections
+- POST /api/banking/sync/{id}, DELETE /api/banking/connections/{id}
+- GET /api/referral/code, POST /api/referral/apply, POST /api/referral/claim-reward, GET /api/referral/stats
 
-### Analytics
-- GET /api/analytics/summary
-- GET /api/analytics/trends (Premium)
-- GET /api/analytics/academic-finance (Premium)
-
-### AI
-- POST /api/ai/insights (Premium)
-- POST /api/ai/chat (Premium)
-- GET /api/ai/chat-history
+### Price Tracker
+- POST/GET /api/prices, GET /api/prices/products, GET /api/prices/compare/{name}, DELETE /api/prices/{id}
 
 ### Other
-- GET /api/discounts
+- GET /api/discounts, /api/discounts/categories
 - GET /api/local-costs
-- GET /api/alerts
-- GET /api/export/transactions
-- GET /api/export/summary
+- GET /api/alerts, POST /api/alerts/{id}/read
+- POST /api/ai/insights, /api/ai/chat, GET /api/ai/chat-history
+- GET /api/legal/terms, POST /api/legal/accept-terms
+- GET /api/analytics/summary, /api/analytics/trends
 
 ## Mocked Features
-- Student discounts (mock data)
+- Student discounts (mock UNiDAYS/StudentBeans data)
 - Local cost database (mock UK university data)
 - Email notifications (logged to console)
-- Open Banking integration (not implemented)
+- Open Banking (mock bank connections & transactions)
 
 ## Prioritized Backlog
 
 ### P0 (Critical) - COMPLETED
-- [x] Core authentication
-- [x] Transaction tracking
-- [x] Budget management
-- [x] Semester budgeting
-- [x] Mobile responsive design
-
-### P1 (High Priority) - COMPLETED
-- [x] Loan stretch calculator
-- [x] AI Budget Coach
-- [x] Housemate bill splitting
-- [x] Guardian access
-- [x] Student verification
+- [x] All core features
+- [x] Academic tracking
+- [x] Society budgets
+- [x] Open Banking mock
+- [x] Referral programme
+- [x] Terms of Service
+- [x] Custom Price Tracker
 
 ### P2 (Medium Priority) - Future
 - [ ] Real Open Banking integration (TrueLayer/Plaid)
-- [ ] UNiDAYS/StudentBeans API integration
-- [ ] Academic performance × finance correlation
-- [ ] Group/society budgets
+- [ ] Real UNiDAYS/StudentBeans API
 - [ ] Receipt OCR scanning
+- [ ] Refactor server.py into FastAPI routers
 
 ### P3 (Nice to Have) - Future
 - [ ] Push notifications (mobile app)
 - [ ] Dark mode
 - [ ] Social sharing of savings milestones
-- [ ] Bank API auto-categorization
-
-## Test Credentials
-
-### Admin Account
-- Email: admin@unifinance.com
-- Password: admin123
-- Subscription: premium
-
-### Test User
-- Email: test@example.com
-- Password: testpass123
-- Subscription: free
