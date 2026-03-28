@@ -42,7 +42,7 @@ export function AuthProvider({ children }) {
 
   const register = async (email, name, password) => {
     const response = await axios.post(`${API}/auth/register`, { email, name, password });
-    setUser(response.data);
+    // New flow: returns requires_verification instead of auto-login
     return response.data;
   };
 

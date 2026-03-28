@@ -15,11 +15,15 @@ import secrets
 import httpx
 import csv
 import io
+import random
+import asyncio
+import resend
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict, EmailStr
 from typing import List, Optional, Dict, Any
 from datetime import datetime, timezone, timedelta, date
 from enum import Enum
+from emergentintegrations.payments.stripe.checkout import StripeCheckout, CheckoutSessionResponse, CheckoutStatusResponse, CheckoutSessionRequest
 
 # MongoDB connection
 mongo_url = os.environ['MONGO_URL']
@@ -37,6 +41,10 @@ api_router = APIRouter(prefix="/api")
 # Configure logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
+
+# Resend email setup
+resend.api_key = os.environ.get("RESEND_API_KEY", "")
+SENDER_EMAIL = os.environ.get("SENDER_EMAIL", "onboarding@resend.dev")
 
 # ==================== ENUMS ====================
 class SubscriptionTier(str, Enum):
@@ -107,6 +115,11 @@ class UserResponse(BaseModel):
     picture: Optional[str] = None
     exam_mode_enabled: bool = False
     notification_preferences: Optional[Dict] = None
+    role: Optional[str] = None
+    email_verified: bool = True
+    trial_used: Optional[bool] = False
+    trial_active: Optional[bool] = False
+    referred_by: Optional[str] = None
 
 class TransactionCreate(BaseModel):
     amount: float
@@ -335,6 +348,22 @@ class PriceEntryCreate(BaseModel):
     day_of_week: Optional[str] = None  # "monday", "tuesday", etc.
     notes: Optional[str] = None
 
+class EmailVerifyRequest(BaseModel):
+    email: EmailStr
+    code: str
+
+class AdminUserUpdate(BaseModel):
+    subscription_tier: Optional[str] = None
+    subscription_months: Optional[int] = None  # add months to sub
+    is_student_verified: Optional[bool] = None
+
+class DonationRequest(BaseModel):
+    package_id: str  # "coffee", "lunch", "textbook", "custom"
+    origin_url: str
+
+class PremiumTrialRequest(BaseModel):
+    pass  # No body needed
+
 # ==================== PASSWORD HELPERS ====================
 def hash_password(password: str) -> str:
     salt = bcrypt.gensalt()
@@ -400,14 +429,53 @@ async def get_current_user(request: Request) -> dict:
     except jwt.InvalidTokenError:
         raise HTTPException(status_code=401, detail="Invalid token")
 
-# ==================== EMAIL NOTIFICATION HELPER (MOCK) ====================
+# ==================== EMAIL HELPERS (RESEND) ====================
+async def send_real_email(to_email: str, subject: str, html_content: str):
+    """Send real email via Resend"""
+    try:
+        params = {
+            "from": f"UniFinance <{SENDER_EMAIL}>",
+            "to": [to_email],
+            "subject": subject,
+            "html": html_content
+        }
+        result = await asyncio.to_thread(resend.Emails.send, params)
+        logger.info(f"Email sent to {to_email}: {result}")
+        return True
+    except Exception as e:
+        logger.error(f"Failed to send email to {to_email}: {str(e)}")
+        return False
+
+async def send_verification_code(email: str, code: str):
+    """Send 6-digit verification code"""
+    html = f"""
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 500px; margin: 0 auto; padding: 40px 20px;">
+      <div style="background: #FAF9F6; border: 2px solid #0A0A0A; border-radius: 12px; padding: 32px; box-shadow: 4px 4px 0px 0px rgba(10,10,10,1);">
+        <h1 style="font-size: 24px; font-weight: 800; margin: 0 0 8px 0;">UniFinance</h1>
+        <p style="color: #4A4A4A; margin: 0 0 24px 0;">Verify your email to get started</p>
+        <div style="background: #B4F8C8; border: 2px solid #0A0A0A; border-radius: 8px; padding: 24px; text-align: center; margin-bottom: 24px;">
+          <p style="margin: 0 0 8px 0; font-size: 14px; color: #4A4A4A;">Your verification code is:</p>
+          <p style="font-size: 36px; font-weight: 800; letter-spacing: 8px; margin: 0; font-family: monospace;">{code}</p>
+        </div>
+        <p style="color: #4A4A4A; font-size: 13px; margin: 0;">This code expires in 10 minutes. If you didn't create a UniFinance account, ignore this email.</p>
+      </div>
+    </div>
+    """
+    return await send_real_email(email, f"UniFinance: Your verification code is {code}", html)
+
 async def send_notification_email(email: str, subject: str, body: str):
-    """Mock email sender - logs to console"""
-    logger.info(f"📧 EMAIL NOTIFICATION (MOCK)")
-    logger.info(f"   To: {email}")
-    logger.info(f"   Subject: {subject}")
-    logger.info(f"   Body: {body[:100]}...")
-    # In production, integrate with SendGrid/Resend
+    """Send notification email via Resend"""
+    html = f"""
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 500px; margin: 0 auto; padding: 20px;">
+      <div style="background: #FAF9F6; border: 2px solid #0A0A0A; border-radius: 12px; padding: 24px; box-shadow: 4px 4px 0px 0px rgba(10,10,10,1);">
+        <h2 style="font-size: 20px; font-weight: 800; margin: 0 0 12px 0;">UniFinance Alert</h2>
+        <p style="margin: 0;">{body}</p>
+      </div>
+    </div>
+    """
+    success = await send_real_email(email, subject, html)
+    if not success:
+        logger.info(f"Fallback: EMAIL NOTIFICATION - To: {email}, Subject: {subject}")
 
 async def check_and_send_budget_alerts(user_id: str):
     """Check budgets and send alerts if needed"""
@@ -475,7 +543,14 @@ async def register(user_data: UserCreate, response: Response):
     email = user_data.email.lower()
     existing = await db.users.find_one({"email": email})
     if existing:
-        raise HTTPException(status_code=400, detail="Email already registered")
+        if existing.get("email_verified", True):
+            raise HTTPException(status_code=400, detail="Email already registered")
+        else:
+            # Unverified account exists - delete and re-register
+            await db.users.delete_one({"email": email})
+    
+    # Generate 6-digit code
+    code = f"{random.randint(100000, 999999)}"
     
     user_id = f"user_{uuid.uuid4().hex[:12]}"
     user_doc = {
@@ -489,6 +564,9 @@ async def register(user_data: UserCreate, response: Response):
         "student_email": None,
         "picture": None,
         "exam_mode_enabled": False,
+        "email_verified": False,
+        "verification_code": code,
+        "verification_expires": datetime.now(timezone.utc) + timedelta(minutes=10),
         "notification_preferences": {
             "budget_alerts": True,
             "bill_reminders": True,
@@ -500,15 +578,72 @@ async def register(user_data: UserCreate, response: Response):
     }
     await db.users.insert_one(user_doc)
     
-    access_token = create_access_token(user_id, email)
-    refresh_token = create_refresh_token(user_id)
+    # Send verification email
+    await send_verification_code(email, code)
+    
+    return {"message": "Verification code sent to your email", "email": email, "requires_verification": True}
+
+@api_router.post("/auth/verify-email")
+async def verify_email(data: EmailVerifyRequest, response: Response):
+    email = data.email.lower()
+    user = await db.users.find_one({"email": email})
+    
+    if not user:
+        raise HTTPException(status_code=404, detail="Account not found")
+    
+    if user.get("email_verified", False):
+        raise HTTPException(status_code=400, detail="Email already verified")
+    
+    if user.get("verification_code") != data.code:
+        raise HTTPException(status_code=400, detail="Invalid verification code")
+    
+    expires = user.get("verification_expires")
+    if expires:
+        if isinstance(expires, str):
+            expires = datetime.fromisoformat(expires)
+        if expires.tzinfo is None:
+            expires = expires.replace(tzinfo=timezone.utc)
+        if expires < datetime.now(timezone.utc):
+            raise HTTPException(status_code=400, detail="Verification code expired. Please register again.")
+    
+    await db.users.update_one(
+        {"email": email},
+        {"$set": {"email_verified": True}, "$unset": {"verification_code": "", "verification_expires": ""}}
+    )
+    
+    access_token = create_access_token(user["user_id"], email)
+    refresh_token = create_refresh_token(user["user_id"])
     
     response.set_cookie(key="access_token", value=access_token, httponly=True, secure=False, samesite="lax", max_age=3600, path="/")
     response.set_cookie(key="refresh_token", value=refresh_token, httponly=True, secure=False, samesite="lax", max_age=604800, path="/")
     
-    user_doc.pop("password_hash", None)
-    user_doc.pop("_id", None)
-    return UserResponse(**user_doc)
+    user.pop("password_hash", None)
+    user.pop("_id", None)
+    user.pop("verification_code", None)
+    user.pop("verification_expires", None)
+    user["email_verified"] = True
+    return UserResponse(**user)
+
+@api_router.post("/auth/resend-code")
+async def resend_verification_code(request: Request):
+    data = await request.json()
+    email = data.get("email", "").lower()
+    
+    user = await db.users.find_one({"email": email})
+    if not user:
+        raise HTTPException(status_code=404, detail="Account not found")
+    
+    if user.get("email_verified", False):
+        raise HTTPException(status_code=400, detail="Email already verified")
+    
+    code = f"{random.randint(100000, 999999)}"
+    await db.users.update_one(
+        {"email": email},
+        {"$set": {"verification_code": code, "verification_expires": datetime.now(timezone.utc) + timedelta(minutes=10)}}
+    )
+    
+    await send_verification_code(email, code)
+    return {"message": "New verification code sent"}
 
 @api_router.post("/auth/login")
 async def login(credentials: UserLogin, response: Response, request: Request):
@@ -542,6 +677,10 @@ async def login(credentials: UserLogin, response: Response, request: Request):
             upsert=True
         )
         raise HTTPException(status_code=401, detail="Invalid credentials")
+    
+    # Check if email is verified
+    if not user.get("email_verified", True):  # True default for old accounts
+        raise HTTPException(status_code=403, detail="Email not verified. Check your inbox for the verification code.")
     
     await db.login_attempts.delete_one({"identifier": identifier})
     
@@ -2477,6 +2616,260 @@ async def delete_price_entry(entry_id: str, request: Request):
     await db.price_entries.delete_one({"entry_id": entry_id, "user_id": user["user_id"]})
     return {"message": "Price entry deleted"}
 
+# ==================== ADMIN PANEL ====================
+async def require_admin(request: Request):
+    user = await get_current_user(request)
+    if user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Admin access required")
+    return user
+
+@api_router.get("/admin/users")
+async def admin_list_users(request: Request, search: Optional[str] = None, tier: Optional[str] = None, page: int = 1, limit: int = 20):
+    await require_admin(request)
+    
+    query = {}
+    if search:
+        query["$or"] = [
+            {"email": {"$regex": search, "$options": "i"}},
+            {"name": {"$regex": search, "$options": "i"}}
+        ]
+    if tier:
+        query["subscription_tier"] = tier
+    
+    skip = (page - 1) * limit
+    total = await db.users.count_documents(query)
+    users = await db.users.find(query, {"_id": 0, "password_hash": 0, "verification_code": 0}).sort("created_at", -1).skip(skip).limit(limit).to_list(limit)
+    
+    return {
+        "users": users,
+        "total": total,
+        "page": page,
+        "pages": (total + limit - 1) // limit
+    }
+
+@api_router.get("/admin/users/{user_id}")
+async def admin_get_user(user_id: str, request: Request):
+    await require_admin(request)
+    user = await db.users.find_one({"user_id": user_id}, {"_id": 0, "password_hash": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Get transaction count and total spending
+    txn_count = await db.transactions.count_documents({"user_id": user_id})
+    pipeline = [
+        {"$match": {"user_id": user_id, "transaction_type": "expense"}},
+        {"$group": {"_id": None, "total": {"$sum": "$amount"}}}
+    ]
+    spending = await db.transactions.aggregate(pipeline).to_list(1)
+    total_spent = spending[0]["total"] if spending else 0
+    
+    return {**user, "transaction_count": txn_count, "total_spent": round(total_spent, 2)}
+
+@api_router.put("/admin/users/{user_id}")
+async def admin_update_user(user_id: str, data: AdminUserUpdate, request: Request):
+    await require_admin(request)
+    
+    user = await db.users.find_one({"user_id": user_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    update = {}
+    if data.subscription_tier:
+        update["subscription_tier"] = data.subscription_tier
+    if data.is_student_verified is not None:
+        update["is_student_verified"] = data.is_student_verified
+    if data.subscription_months:
+        current_end = user.get("subscription_end")
+        if current_end:
+            if isinstance(current_end, str):
+                current_end = datetime.fromisoformat(current_end)
+        else:
+            current_end = datetime.now(timezone.utc)
+        new_end = current_end + timedelta(days=data.subscription_months * 30)
+        update["subscription_end"] = new_end
+    
+    if update:
+        await db.users.update_one({"user_id": user_id}, {"$set": update})
+    
+    updated = await db.users.find_one({"user_id": user_id}, {"_id": 0, "password_hash": 0})
+    return updated
+
+@api_router.get("/admin/stats")
+async def admin_stats(request: Request):
+    await require_admin(request)
+    
+    total_users = await db.users.count_documents({})
+    free_users = await db.users.count_documents({"subscription_tier": "free"})
+    premium_users = await db.users.count_documents({"subscription_tier": "premium"})
+    student_premium = await db.users.count_documents({"subscription_tier": "student_premium"})
+    total_transactions = await db.transactions.count_documents({})
+    total_donations = await db.payment_transactions.count_documents({"payment_status": "paid"})
+    
+    # Donations revenue
+    donation_pipeline = [
+        {"$match": {"payment_status": "paid"}},
+        {"$group": {"_id": None, "total": {"$sum": "$amount"}}}
+    ]
+    donation_rev = await db.payment_transactions.aggregate(donation_pipeline).to_list(1)
+    total_revenue = donation_rev[0]["total"] if donation_rev else 0
+    
+    return {
+        "total_users": total_users,
+        "free_users": free_users,
+        "premium_users": premium_users,
+        "student_premium_users": student_premium,
+        "total_transactions": total_transactions,
+        "total_donations": total_donations,
+        "total_revenue": round(total_revenue, 2)
+    }
+
+# ==================== DONATIONS (STRIPE) ====================
+DONATION_PACKAGES = {
+    "coffee": {"name": "Buy us a Coffee", "amount": 2.00, "emoji": "coffee"},
+    "lunch": {"name": "Buy us Lunch", "amount": 5.00, "emoji": "lunch"},
+    "textbook": {"name": "Buy us a Textbook", "amount": 15.00, "emoji": "textbook"},
+    "month": {"name": "Fund a Month", "amount": 30.00, "emoji": "month"},
+}
+
+@api_router.post("/donations/checkout")
+async def create_donation_checkout(data: DonationRequest, request: Request, http_request: Request):
+    if data.package_id not in DONATION_PACKAGES:
+        raise HTTPException(status_code=400, detail="Invalid donation package")
+    
+    package = DONATION_PACKAGES[data.package_id]
+    
+    # Try to get current user (optional - donations can be anonymous)
+    user_email = "anonymous"
+    try:
+        user = await get_current_user(request)
+        user_email = user.get("email", "anonymous")
+    except:
+        pass
+    
+    stripe_key = os.environ.get("STRIPE_API_KEY")
+    host_url = str(http_request.base_url).rstrip("/")
+    webhook_url = f"{host_url}api/webhook/stripe"
+    
+    stripe_checkout = StripeCheckout(api_key=stripe_key, webhook_url=webhook_url)
+    
+    success_url = f"{data.origin_url}/donate?session_id={{CHECKOUT_SESSION_ID}}"
+    cancel_url = f"{data.origin_url}/donate"
+    
+    checkout_request = CheckoutSessionRequest(
+        amount=package["amount"],
+        currency="gbp",
+        success_url=success_url,
+        cancel_url=cancel_url,
+        metadata={
+            "type": "donation",
+            "package_id": data.package_id,
+            "package_name": package["name"],
+            "user_email": user_email
+        }
+    )
+    
+    session = await stripe_checkout.create_checkout_session(checkout_request)
+    
+    # Record transaction
+    await db.payment_transactions.insert_one({
+        "transaction_id": f"don_{uuid.uuid4().hex[:12]}",
+        "session_id": session.session_id,
+        "amount": package["amount"],
+        "currency": "gbp",
+        "package_id": data.package_id,
+        "package_name": package["name"],
+        "user_email": user_email,
+        "payment_status": "pending",
+        "created_at": datetime.now(timezone.utc)
+    })
+    
+    return {"url": session.url, "session_id": session.session_id}
+
+@api_router.get("/donations/status/{session_id}")
+async def check_donation_status(session_id: str, request: Request):
+    stripe_key = os.environ.get("STRIPE_API_KEY")
+    host_url = str(request.base_url).rstrip("/")
+    webhook_url = f"{host_url}api/webhook/stripe"
+    
+    stripe_checkout = StripeCheckout(api_key=stripe_key, webhook_url=webhook_url)
+    status = await stripe_checkout.get_checkout_status(session_id)
+    
+    # Update DB
+    existing = await db.payment_transactions.find_one({"session_id": session_id})
+    if existing and existing.get("payment_status") != "paid":
+        await db.payment_transactions.update_one(
+            {"session_id": session_id},
+            {"$set": {"payment_status": status.payment_status, "status": status.status}}
+        )
+    
+    return {
+        "status": status.status,
+        "payment_status": status.payment_status,
+        "amount_total": status.amount_total,
+        "currency": status.currency
+    }
+
+@api_router.get("/donations/packages")
+async def get_donation_packages():
+    return [{"id": k, **v} for k, v in DONATION_PACKAGES.items()]
+
+# Stripe webhook
+@api_router.post("/webhook/stripe")
+async def stripe_webhook(request: Request):
+    body = await request.body()
+    stripe_key = os.environ.get("STRIPE_API_KEY")
+    host_url = str(request.base_url).rstrip("/")
+    webhook_url = f"{host_url}api/webhook/stripe"
+    stripe_checkout = StripeCheckout(api_key=stripe_key, webhook_url=webhook_url)
+    
+    try:
+        event = await stripe_checkout.handle_webhook(body, request.headers.get("Stripe-Signature"))
+        if event.payment_status == "paid":
+            await db.payment_transactions.update_one(
+                {"session_id": event.session_id},
+                {"$set": {"payment_status": "paid", "event_type": event.event_type, "event_id": event.event_id}}
+            )
+        return {"status": "ok"}
+    except Exception as e:
+        logger.error(f"Webhook error: {e}")
+        return {"status": "error"}
+
+# ==================== PREMIUM TRIAL ====================
+@api_router.post("/premium-trial")
+async def activate_premium_trial(request: Request):
+    user = await get_current_user(request)
+    
+    if user.get("subscription_tier") != "free":
+        raise HTTPException(status_code=400, detail="Already have a subscription")
+    
+    # Check if already used trial
+    if user.get("trial_used"):
+        raise HTTPException(status_code=400, detail="You've already used your free trial")
+    
+    trial_end = datetime.now(timezone.utc) + timedelta(days=1)
+    
+    await db.users.update_one(
+        {"user_id": user["user_id"]},
+        {"$set": {
+            "subscription_tier": "premium",
+            "subscription_end": trial_end,
+            "trial_used": True,
+            "trial_active": True
+        }}
+    )
+    
+    return {"message": "Premium trial activated for 24 hours!", "trial_end": trial_end.isoformat()}
+
+@api_router.get("/premium-trial/status")
+async def get_trial_status(request: Request):
+    user = await get_current_user(request)
+    return {
+        "trial_used": user.get("trial_used", False),
+        "trial_active": user.get("trial_active", False),
+        "subscription_tier": user.get("subscription_tier", "free"),
+        "subscription_end": user.get("subscription_end")
+    }
+
 # ==================== TERMS OF SERVICE ====================
 @api_router.get("/legal/terms")
 async def get_terms_of_service():
@@ -2584,6 +2977,8 @@ async def startup():
     await db.academic_records.create_index([("user_id", 1), ("date", -1)])
     await db.bank_connections.create_index("user_id")
     await db.referral_codes.create_index("referral_code", unique=True)
+    await db.payment_transactions.create_index("session_id")
+    await db.users.create_index("role")
     
     # Seed admin
     admin_email = os.environ.get("ADMIN_EMAIL", "admin@unifinance.com")

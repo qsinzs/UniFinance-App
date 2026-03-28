@@ -26,6 +26,9 @@ import OpenBankingPage from "./pages/OpenBankingPage";
 import ReferralPage from "./pages/ReferralPage";
 import TermsPage from "./pages/TermsPage";
 import PriceTrackerPage from "./pages/PriceTrackerPage";
+import AdminPage from "./pages/AdminPage";
+import DonatePage from "./pages/DonatePage";
+import PremiumTrialPopup from "./components/PremiumTrialPopup";
 
 // Protected Route Component
 function ProtectedRoute({ children }) {
@@ -205,6 +208,22 @@ function AppRouter() {
           </ProtectedRoute>
         }
       />
+      <Route
+        path="/admin"
+        element={
+          <ProtectedRoute>
+            <AdminPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/donate"
+        element={
+          <ProtectedRoute>
+            <DonatePage />
+          </ProtectedRoute>
+        }
+      />
     </Routes>
   );
 }
@@ -215,6 +234,7 @@ function App() {
       <BrowserRouter>
         <AuthProvider>
           <AppRouter />
+          <PremiumTrialPopup />
           <Toaster position="top-right" richColors />
         </AuthProvider>
       </BrowserRouter>

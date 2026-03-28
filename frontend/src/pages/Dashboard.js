@@ -33,7 +33,9 @@ import {
   Bank,
   Gift,
   Storefront,
-  Scroll
+  Scroll,
+  Heart,
+  ShieldCheck
 } from '@phosphor-icons/react';
 import { Button } from '../components/ui/button';
 import { 
@@ -100,6 +102,7 @@ function MobileNav({ isOpen, setIsOpen }) {
     { path: '/ai-chat', icon: ChatCircle, label: 'AI Coach', premium: true },
     { path: '/insights', icon: Sparkle, label: 'Insights', premium: true },
     { path: '/referral', icon: Gift, label: 'Referrals' },
+    { path: '/donate', icon: Heart, label: 'Donate' },
     { path: '/settings', icon: GearSix, label: 'Settings' },
   ];
 
@@ -194,6 +197,7 @@ function Sidebar() {
     { path: '/ai-chat', icon: ChatCircle, label: 'AI Coach', premium: true },
     { path: '/insights', icon: Sparkle, label: 'Insights', premium: true },
     { path: '/referral', icon: Gift, label: 'Referrals' },
+    { path: '/donate', icon: Heart, label: 'Donate' },
     { path: '/settings', icon: GearSix, label: 'Settings' },
   ];
 
@@ -283,6 +287,16 @@ function Sidebar() {
           <SignOut size={20} />
           Sign Out
         </Button>
+        {user?.role === 'admin' && (
+          <Link
+            to="/admin"
+            className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold bg-[#FFAEBC] border-2 border-[#0A0A0A] hover:shadow-[2px_2px_0px_0px_rgba(10,10,10,1)] transition-all mt-1"
+            data-testid="admin-panel-link"
+          >
+            <ShieldCheck size={18} weight="duotone" />
+            Admin Panel
+          </Link>
+        )}
       </div>
     </aside>
   );
