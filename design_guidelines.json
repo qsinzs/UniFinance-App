@@ -1,0 +1,106 @@
+{
+  "theme": "Light",
+  "archetype": "Archetype 3 (Pastel & Soft) with Neo-Brutalist Twist",
+  "design_context": "Dashboard & SaaS App",
+  "emotional_tone": "Approachable, stress-free, empowering, playful but clear.",
+  "colors": {
+    "background": "#FAF9F6",
+    "text_primary": "#0A0A0A",
+    "text_secondary": "#4A4A4A",
+    "primary": "#B4F8C8",
+    "secondary": "#FFAEBC",
+    "accent_yellow": "#FBE7C6",
+    "accent_blue": "#A0E7E5",
+    "accent_purple": "#CDB4DB",
+    "border": "#0A0A0A",
+    "surface": "#FFFFFF",
+    "premium_tier": "#B4A0FF"
+  },
+  "typography": {
+    "headings": {
+      "family": "Cabinet Grotesk",
+      "weight": "800",
+      "tracking": "tracking-tight"
+    },
+    "body": {
+      "family": "Figtree",
+      "weight": "400",
+      "tracking": "tracking-normal"
+    },
+    "sizes": {
+      "h1": "text-4xl sm:text-5xl lg:text-6xl",
+      "h2": "text-2xl sm:text-3xl lg:text-4xl",
+      "h3": "text-xl sm:text-2xl",
+      "h4": "text-lg sm:text-xl",
+      "body": "text-base",
+      "small": "text-sm"
+    }
+  },
+  "spacing_and_layout": {
+    "grid_system": "Bento Grid Protocol (Control Room) for Dashboard, Tetris Grid for Marketing",
+    "card_padding": "p-6 sm:p-8",
+    "section_spacing": "py-24",
+    "border_radius": "rounded-lg",
+    "shadows": {
+      "default": "4px 4px 0px 0px rgba(10,10,10,1)",
+      "hover": "6px 6px 0px 0px rgba(10,10,10,1)"
+    }
+  },
+  "surface_strategy": "Neumorphism combined with Grid Borders (Neo-Brutalist approach). Flat solid surfaces with 2px hard black borders and solid black offset shadows. NO GLASSMORPHISM. Healthcare/Finance needs solid grounds.",
+  "components": {
+    "buttons": "2px solid black border, bg-primary, solid black drop shadow. On hover, increase shadow and translate-y.",
+    "inputs": "2px solid black border, bg-white, focus:ring-0 focus:border-black focus:shadow-[4px_4px_0px_0px_rgba(10,10,10,1)]",
+    "cards": "bg-white border-2 border-[#0A0A0A] rounded-lg shadow-[4px_4px_0px_0px_rgba(10,10,10,1)] p-6 transition-all",
+    "charts": "Use Recharts with custom tooltips. Colors must use the pastel palette with hard black stroke lines for lines/bars (strokeWidth: 2).",
+    "progress_bars": "bg-white border-2 border-black rounded-full overflow-hidden, fill with pastel colors and a right border separator."
+  },
+  "media": {
+    "hero_abstract_finance": {
+      "url": "https://static.prod-images.emergentagent.com/jobs/70d58a3c-0d12-437f-9313-14832ce95456/images/3b2507006f2587eb78f4e7d975beced967efcef4e19c35ca77ed9e53dc0175bf.png",
+      "description": "Abstract 3D illustration of British pound coins and piggy bank in pastel neo-brutalist style",
+      "placement": "Landing Page Hero Section Background or Aside"
+    },
+    "premium_ai_insights": {
+      "url": "https://static.prod-images.emergentagent.com/jobs/70d58a3c-0d12-437f-9313-14832ce95456/images/a3e2993f2f28741dc257742059dde4b019d402b66f226e735adf7c4b040cbbd0.png",
+      "description": "3D glowing AI brain with upward trending graph",
+      "placement": "Premium Upgrade Section / Analytics Dashboard"
+    },
+    "student_lifestyle_1": {
+      "url": "https://images.pexels.com/photos/8199566/pexels-photo-8199566.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Asian student studying in library",
+      "placement": "Testimonial or 'For UK Students' Info Section"
+    },
+    "student_lifestyle_2": {
+      "url": "https://images.pexels.com/photos/35545154/pexels-photo-35545154.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Students studying together",
+      "placement": "Community or Features Section"
+    }
+  },
+  "icons": {
+    "library": "@phosphor-icons/react",
+    "installation": "yarn add @phosphor-icons/react",
+    "style": "Duotone or bold weight to match the brutalist aesthetic."
+  },
+  "motion": {
+    "hover": "transition-transform duration-200 ease-out",
+    "page_load": "staggered entrance with framer-motion (y: 20, opacity: 0 -> y: 0, opacity: 1)"
+  },
+  "accessibility": {
+    "contrast": "Ensure black text over pastel backgrounds exceeds 4.5:1 ratio.",
+    "focus": "focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#0A0A0A]",
+    "motion": "Respect prefers-reduced-motion media query."
+  },
+  "testing": {
+    "attributes": "All interactive elements MUST use data-testid attributes (e.g. data-testid='budget-submit-button')."
+  },
+  "instructions_to_main_agent": [
+    "Install custom fonts via Google Fonts or standard imports: Cabinet Grotesk (headings) and Figtree (body).",
+    "Implement the Neo-Brutalist aesthetic: every card, button, and input should have a 2px solid black border (`border-[#0A0A0A] border-2`) and a hard block shadow (`shadow-[4px_4px_0px_0px_rgba(10,10,10,1)]`).",
+    "DO NOT use Inter or Space Grotesk. Banned completely.",
+    "For the dashboard layout, use the 'Control Room' Bento Grid pattern. Dense data, but with high contrast card separators.",
+    "Use Shadcn UI components but heavily override their default styles in tailwind config and classNames to remove soft default shadows and subtle borders. Replace them with the hard 2px borders and #0A0A0A color.",
+    "Categorization colors for charts/bars: Food (Mint #B4F8C8), Rent (Pink #FFAEBC), Textbooks (Yellow #FBE7C6), Transport (Cyan #A0E7E5), Entertainment (Purple #CDB4DB).",
+    "Include `.ac.uk` verification logic explicitly in the UI flow (e.g., an input for student email with a validation badge).",
+    "Premium features (AI insights, advanced analytics) should use the 'premium_ai_insights' image and the distinct purple accent (#B4A0FF) to stand out from the free tier."
+  ]
+}
