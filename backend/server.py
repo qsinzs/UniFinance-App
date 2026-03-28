@@ -1413,7 +1413,7 @@ async def create_guardian_link(data: GuardianLinkCreate, request: Request, backg
     await db.guardian_links.insert_one(link_doc)
     
     # Send email with link (mock)
-    share_url = f"https://student-budget-19.preview.emergentagent.com/guardian/{share_token}"
+    share_url = f"{os.environ.get('FRONTEND_URL', 'http://localhost:3000')}/guardian/{share_token}"
     background_tasks.add_task(
         send_notification_email,
         data.guardian_email,
@@ -2671,7 +2671,7 @@ app.include_router(api_router)
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=[os.environ.get("FRONTEND_URL", "http://localhost:3000"), "https://student-budget-19.preview.emergentagent.com"],
+    allow_origins=[os.environ.get("FRONTEND_URL", "http://localhost:3000")],
     allow_methods=["*"],
     allow_headers=["*"],
 )
