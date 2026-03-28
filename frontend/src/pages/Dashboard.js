@@ -27,7 +27,13 @@ import {
   Warning,
   List,
   X,
-  BookOpen
+  BookOpen,
+  GraduationCap,
+  FlagBanner,
+  Bank,
+  Gift,
+  Storefront,
+  Scroll
 } from '@phosphor-icons/react';
 import { Button } from '../components/ui/button';
 import { 
@@ -85,10 +91,15 @@ function MobileNav({ isOpen, setIsOpen }) {
     { path: '/semester', icon: Calendar, label: 'Semester' },
     { path: '/savings', icon: PiggyBank, label: 'Savings' },
     { path: '/housemates', icon: UsersThree, label: 'Housemates' },
+    { path: '/prices', icon: Storefront, label: 'Price Tracker' },
     { path: '/discounts', icon: Tag, label: 'Discounts' },
     { path: '/local-costs', icon: MapPin, label: 'Local Costs' },
+    { path: '/academic', icon: GraduationCap, label: 'Academic' },
+    { path: '/societies', icon: FlagBanner, label: 'Societies', premium: true },
+    { path: '/banking', icon: Bank, label: 'Banking' },
     { path: '/ai-chat', icon: ChatCircle, label: 'AI Coach', premium: true },
     { path: '/insights', icon: Sparkle, label: 'Insights', premium: true },
+    { path: '/referral', icon: Gift, label: 'Referrals' },
     { path: '/settings', icon: GearSix, label: 'Settings' },
   ];
 
@@ -174,10 +185,15 @@ function Sidebar() {
     { path: '/semester', icon: Calendar, label: 'Semester' },
     { path: '/savings', icon: PiggyBank, label: 'Savings' },
     { path: '/housemates', icon: UsersThree, label: 'Housemates' },
+    { path: '/prices', icon: Storefront, label: 'Price Tracker' },
     { path: '/discounts', icon: Tag, label: 'Discounts' },
     { path: '/local-costs', icon: MapPin, label: 'Local Costs' },
+    { path: '/academic', icon: GraduationCap, label: 'Academic' },
+    { path: '/societies', icon: FlagBanner, label: 'Societies', premium: true },
+    { path: '/banking', icon: Bank, label: 'Banking' },
     { path: '/ai-chat', icon: ChatCircle, label: 'AI Coach', premium: true },
     { path: '/insights', icon: Sparkle, label: 'Insights', premium: true },
+    { path: '/referral', icon: Gift, label: 'Referrals' },
     { path: '/settings', icon: GearSix, label: 'Settings' },
   ];
 

@@ -20,6 +20,12 @@ import DiscountsPage from "./pages/DiscountsPage";
 import LocalCostsPage from "./pages/LocalCostsPage";
 import GuardianViewPage from "./pages/GuardianViewPage";
 import AIChatPage from "./pages/AIChatPage";
+import AcademicPage from "./pages/AcademicPage";
+import SocietyPage from "./pages/SocietyPage";
+import OpenBankingPage from "./pages/OpenBankingPage";
+import ReferralPage from "./pages/ReferralPage";
+import TermsPage from "./pages/TermsPage";
+import PriceTrackerPage from "./pages/PriceTrackerPage";
 
 // Protected Route Component
 function ProtectedRoute({ children }) {
@@ -148,6 +154,54 @@ function AppRouter() {
         element={
           <ProtectedRoute>
             <SettingsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/academic"
+        element={
+          <ProtectedRoute>
+            <AcademicPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/societies"
+        element={
+          <ProtectedRoute>
+            <SocietyPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/banking"
+        element={
+          <ProtectedRoute>
+            <OpenBankingPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/referral"
+        element={
+          <ProtectedRoute>
+            <ReferralPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/terms"
+        element={
+          <ProtectedRoute>
+            <TermsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/prices"
+        element={
+          <ProtectedRoute>
+            <PriceTrackerPage />
           </ProtectedRoute>
         }
       />

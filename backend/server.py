@@ -328,6 +328,13 @@ class BankConnectionCreate(BaseModel):
     bank_name: str
     account_type: str  # "current", "savings"
 
+class PriceEntryCreate(BaseModel):
+    product_name: str
+    venue: Optional[str] = None
+    price: float
+    day_of_week: Optional[str] = None  # "monday", "tuesday", etc.
+    notes: Optional[str] = None
+
 # ==================== PASSWORD HELPERS ====================
 def hash_password(password: str) -> str:
     salt = bcrypt.gensalt()
@@ -1364,109 +1371,7 @@ async def get_spending_trends(request: Request):
     
     return {"trends": list(reversed(trends))}
 
-# ==================== STUDY LOGS (Academic × Finance) ====================
-@api_router.post("/study-logs")
-async def create_study_log(data: StudyLogCreate, request: Request):
-    user = await get_current_user(request)
-    
-    log_id = f"log_{uuid.uuid4().hex[:12]}"
-    log_doc = {
-        "log_id": log_id,
-        "user_id": user["user_id"],
-        "date": data.date,
-        "hours": data.hours,
-        "stress_level": data.stress_level,
-        "notes": data.notes,
-        "created_at": datetime.now(timezone.utc)
-    }
-    await db.study_logs.insert_one(log_doc)
-    
-    log_doc.pop("_id", None)
-    return log_doc
-
-@api_router.get("/study-logs")
-async def get_study_logs(request: Request, days: int = 30):
-    user = await get_current_user(request)
-    
-    start_date = datetime.now(timezone.utc) - timedelta(days=days)
-    
-    logs = await db.study_logs.find({
-        "user_id": user["user_id"],
-        "date": {"$gte": start_date}
-    }, {"_id": 0}).sort("date", -1).to_list(100)
-    
-    return logs
-
-@api_router.get("/analytics/academic-finance")
-async def get_academic_finance_correlation(request: Request):
-    """Correlate study hours & stress with spending patterns"""
-    user = await get_current_user(request)
-    
-    if user.get("subscription_tier") == "free":
-        raise HTTPException(status_code=403, detail="Premium feature")
-    
-    # Get last 30 days data
-    start_date = datetime.now(timezone.utc) - timedelta(days=30)
-    
-    # Get study logs
-    logs = await db.study_logs.find({
-        "user_id": user["user_id"],
-        "date": {"$gte": start_date}
-    }, {"_id": 0}).to_list(100)
-    
-    # Get transactions
-    transactions = await db.transactions.find({
-        "user_id": user["user_id"],
-        "transaction_type": "expense",
-        "date": {"$gte": start_date}
-    }, {"_id": 0}).to_list(500)
-    
-    # Group by date
-    daily_data = {}
-    for log in logs:
-        date_key = log["date"].strftime("%Y-%m-%d")
-        if date_key not in daily_data:
-            daily_data[date_key] = {"study_hours": 0, "stress": 0, "spending": 0}
-        daily_data[date_key]["study_hours"] += log["hours"]
-        daily_data[date_key]["stress"] = log["stress_level"]
-    
-    for txn in transactions:
-        date_key = txn["date"].strftime("%Y-%m-%d")
-        if date_key not in daily_data:
-            daily_data[date_key] = {"study_hours": 0, "stress": 0, "spending": 0}
-        daily_data[date_key]["spending"] += txn["amount"]
-    
-    return {
-        "data": [{"date": k, **v} for k, v in sorted(daily_data.items())],
-        "insights": [
-            "High stress days tend to correlate with increased food spending",
-            "Study sessions under 2 hours correlate with more entertainment spending"
-        ]
-    }
-
-# ==================== STUDENT DISCOUNTS (MOCK) ====================
-@api_router.get("/discounts", response_model=List[DiscountResponse])
-async def get_student_discounts(request: Request, category: Optional[str] = None):
-    user = await get_current_user(request)
-    
-    # Mock discount data
-    discounts = [
-        {"merchant_id": "d1", "name": "Amazon Prime Student", "category": "subscriptions", "discount_percent": 50, "description": "50% off Prime membership", "online": True, "code": "STUDENT50"},
-        {"merchant_id": "d2", "name": "Spotify Premium", "category": "subscriptions", "discount_percent": 50, "description": "Student Premium at £5.99/mo", "online": True},
-        {"merchant_id": "d3", "name": "Apple Music", "category": "subscriptions", "discount_percent": 50, "description": "£5.99/mo for students", "online": True},
-        {"merchant_id": "d4", "name": "ASOS", "category": "clothing", "discount_percent": 10, "description": "10% off with UNiDAYS", "online": True},
-        {"merchant_id": "d5", "name": "McDonald's", "category": "food", "discount_percent": 10, "description": "Free cheeseburger with meal", "online": False, "location": "Any UK store"},
-        {"merchant_id": "d6", "name": "Nando's", "category": "food", "discount_percent": 20, "description": "20% off main meals", "online": False},
-        {"merchant_id": "d7", "name": "Cineworld", "category": "entertainment", "discount_percent": 25, "description": "25% off tickets", "online": True},
-        {"merchant_id": "d8", "name": "Microsoft Office 365", "category": "textbooks", "discount_percent": 100, "description": "Free with student email", "online": True},
-        {"merchant_id": "d9", "name": "Co-op", "category": "groceries", "discount_percent": 10, "description": "10% off with NUS card", "online": False},
-        {"merchant_id": "d10", "name": "Gym Group", "category": "health", "discount_percent": 20, "description": "Student membership", "online": True},
-    ]
-    
-    if category:
-        discounts = [d for d in discounts if d["category"] == category]
-    
-    return [DiscountResponse(**d) for d in discounts]
+# (Old study-logs and discounts sections removed - see enhanced versions below)
 
 # ==================== LOCAL COST DATABASE ====================
 @api_router.get("/local-costs", response_model=List[LocalCostResponse])
@@ -1601,74 +1506,7 @@ async def guardian_view(share_token: str):
         "message": "Limited view - detailed transactions hidden" if link["access_level"] == "limited" else None
     }
 
-# ==================== GROUP BUDGETS (Societies) ====================
-@api_router.post("/group-budgets")
-async def create_group_budget(data: GroupBudgetCreate, request: Request):
-    user = await get_current_user(request)
-    
-    if user.get("subscription_tier") == "free":
-        raise HTTPException(status_code=403, detail="Premium feature")
-    
-    group_id = f"group_{uuid.uuid4().hex[:12]}"
-    group_doc = {
-        "group_id": group_id,
-        "owner_id": user["user_id"],
-        "name": data.name,
-        "description": data.description,
-        "total_budget": data.total_budget,
-        "spent": 0.0,
-        "members": [user["user_id"]] + data.members,
-        "created_at": datetime.now(timezone.utc)
-    }
-    await db.group_budgets.insert_one(group_doc)
-    
-    group_doc.pop("_id", None)
-    return group_doc
-
-@api_router.get("/group-budgets")
-async def get_group_budgets(request: Request):
-    user = await get_current_user(request)
-    
-    groups = await db.group_budgets.find({
-        "$or": [
-            {"owner_id": user["user_id"]},
-            {"members": user["user_id"]}
-        ]
-    }, {"_id": 0}).to_list(20)
-    
-    return groups
-
-@api_router.post("/group-budgets/{group_id}/expense")
-async def add_group_expense(group_id: str, request: Request):
-    user = await get_current_user(request)
-    data = await request.json()
-    
-    group = await db.group_budgets.find_one({"group_id": group_id})
-    if not group:
-        raise HTTPException(status_code=404, detail="Group not found")
-    
-    if user["user_id"] not in group["members"]:
-        raise HTTPException(status_code=403, detail="Not a member of this group")
-    
-    expense_id = f"gexp_{uuid.uuid4().hex[:12]}"
-    expense_doc = {
-        "expense_id": expense_id,
-        "group_id": group_id,
-        "added_by": user["user_id"],
-        "amount": data["amount"],
-        "description": data["description"],
-        "created_at": datetime.now(timezone.utc)
-    }
-    await db.group_expenses.insert_one(expense_doc)
-    
-    # Update group spent
-    await db.group_budgets.update_one(
-        {"group_id": group_id},
-        {"$inc": {"spent": data["amount"]}}
-    )
-    
-    expense_doc.pop("_id", None)
-    return expense_doc
+# (Old group-budgets section removed - see enhanced /groups routes below)
 
 # ==================== ALERTS ====================
 @api_router.get("/alerts")
@@ -2532,6 +2370,113 @@ async def add_group_expense(group_id: str, request: Request):
     expense_doc.pop("_id", None)
     return expense_doc
 
+# ==================== CUSTOM PRICE TRACKER ====================
+@api_router.post("/prices")
+async def create_price_entry(data: PriceEntryCreate, request: Request):
+    user = await get_current_user(request)
+    
+    entry_id = f"price_{uuid.uuid4().hex[:12]}"
+    entry_doc = {
+        "entry_id": entry_id,
+        "user_id": user["user_id"],
+        "product_name": data.product_name,
+        "venue": data.venue,
+        "price": data.price,
+        "day_of_week": data.day_of_week,
+        "notes": data.notes,
+        "created_at": datetime.now(timezone.utc)
+    }
+    await db.price_entries.insert_one(entry_doc)
+    entry_doc.pop("_id", None)
+    return entry_doc
+
+@api_router.get("/prices")
+async def get_price_entries(request: Request, product_name: Optional[str] = None):
+    user = await get_current_user(request)
+    
+    query = {"user_id": user["user_id"]}
+    if product_name:
+        query["product_name"] = {"$regex": product_name, "$options": "i"}
+    
+    entries = await db.price_entries.find(query, {"_id": 0}).sort("created_at", -1).to_list(200)
+    return entries
+
+@api_router.get("/prices/products")
+async def get_tracked_products(request: Request):
+    """Get unique product names with their price ranges"""
+    user = await get_current_user(request)
+    
+    pipeline = [
+        {"$match": {"user_id": user["user_id"]}},
+        {"$group": {
+            "_id": "$product_name",
+            "min_price": {"$min": "$price"},
+            "max_price": {"$max": "$price"},
+            "avg_price": {"$avg": "$price"},
+            "entry_count": {"$sum": 1},
+            "venues": {"$addToSet": "$venue"},
+            "latest": {"$max": "$created_at"}
+        }},
+        {"$sort": {"latest": -1}}
+    ]
+    results = await db.price_entries.aggregate(pipeline).to_list(100)
+    
+    return [{
+        "product_name": r["_id"],
+        "min_price": round(r["min_price"], 2),
+        "max_price": round(r["max_price"], 2),
+        "avg_price": round(r["avg_price"], 2),
+        "entry_count": r["entry_count"],
+        "venues": [v for v in r["venues"] if v],
+        "savings_potential": round(r["max_price"] - r["min_price"], 2)
+    } for r in results]
+
+@api_router.get("/prices/compare/{product_name}")
+async def compare_prices(product_name: str, request: Request):
+    """Compare prices for a product across venues and days"""
+    user = await get_current_user(request)
+    
+    entries = await db.price_entries.find({
+        "user_id": user["user_id"],
+        "product_name": {"$regex": f"^{product_name}$", "$options": "i"}
+    }, {"_id": 0}).sort("created_at", -1).to_list(100)
+    
+    # Group by venue
+    by_venue = {}
+    for e in entries:
+        venue = e.get("venue") or "Unknown"
+        if venue not in by_venue:
+            by_venue[venue] = []
+        by_venue[venue].append(e)
+    
+    # Group by day
+    by_day = {}
+    for e in entries:
+        day = e.get("day_of_week") or "unspecified"
+        if day not in by_day:
+            by_day[day] = []
+        by_day[day].append(e["price"])
+    
+    day_averages = {d: round(sum(prices) / len(prices), 2) for d, prices in by_day.items()}
+    cheapest_day = min(day_averages, key=day_averages.get) if day_averages else None
+    cheapest_venue = min(by_venue, key=lambda v: sum(e["price"] for e in by_venue[v]) / len(by_venue[v])) if by_venue else None
+    
+    return {
+        "product_name": product_name,
+        "total_entries": len(entries),
+        "by_venue": {v: {"entries": len(es), "avg_price": round(sum(e["price"] for e in es) / len(es), 2)} for v, es in by_venue.items()},
+        "by_day": day_averages,
+        "cheapest_day": cheapest_day,
+        "cheapest_venue": cheapest_venue,
+        "all_entries": entries
+    }
+
+@api_router.delete("/prices/{entry_id}")
+async def delete_price_entry(entry_id: str, request: Request):
+    user = await get_current_user(request)
+    await db.price_entries.delete_one({"entry_id": entry_id, "user_id": user["user_id"]})
+    return {"message": "Price entry deleted"}
+
 # ==================== TERMS OF SERVICE ====================
 @api_router.get("/legal/terms")
 async def get_terms_of_service():
@@ -2635,6 +2580,10 @@ async def startup():
     await db.guardian_links.create_index("share_token", unique=True)
     await db.alerts.create_index([("user_id", 1), ("created_at", -1)])
     await db.recurring_transactions.create_index([("user_id", 1), ("next_date", 1)])
+    await db.price_entries.create_index([("user_id", 1), ("product_name", 1)])
+    await db.academic_records.create_index([("user_id", 1), ("date", -1)])
+    await db.bank_connections.create_index("user_id")
+    await db.referral_codes.create_index("referral_code", unique=True)
     
     # Seed admin
     admin_email = os.environ.get("ADMIN_EMAIL", "admin@unifinance.com")
