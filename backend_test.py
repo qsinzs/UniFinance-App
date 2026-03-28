@@ -4,7 +4,7 @@ import json
 from datetime import datetime
 import uuid
 
-class StudentBudgetAPITester:
+class UniFinanceAPITester:
     def __init__(self, base_url="https://student-budget-19.preview.emergentagent.com/api"):
         self.base_url = base_url
         self.session = requests.Session()
@@ -26,6 +26,11 @@ class StudentBudgetAPITester:
         self.created_transactions = []
         self.created_budgets = []
         self.created_goals = []
+        self.created_semesters = []
+        self.created_houses = []
+        self.created_bills = []
+        self.created_guardian_links = []
+        self.created_recurring = []
 
     def log_test(self, name, success, details="", error=""):
         """Log test result"""
@@ -281,6 +286,226 @@ class StudentBudgetAPITester:
                      error=error or "")
         return success
 
+    def test_create_semester_budget(self):
+        """Test creating a semester budget"""
+        from datetime import datetime, timedelta
+        start_date = datetime.now()
+        end_date = start_date + timedelta(days=120)  # 4 month semester
+        
+        semester_data = {
+            "semester_name": "Test Autumn 2025",
+            "start_date": start_date.isoformat(),
+            "end_date": end_date.isoformat(),
+            "loan_amount": 3000.00,
+            "other_income": 500.00,
+            "fixed_costs": [],
+            "category_limits": {"food": 300, "transport": 100}
+        }
+        
+        data, error = self.make_request('POST', 'semester-budgets', semester_data, 200)
+        success = data is not None and 'semester_id' in data
+        if success and data:
+            self.created_semesters.append(data['semester_id'])
+        
+        self.log_test("Create Semester Budget", success,
+                     details=f"Semester ID: {data.get('semester_id') if data else 'None'}",
+                     error=error or "")
+        return success
+
+    def test_get_semester_budgets(self):
+        """Test getting semester budgets"""
+        data, error = self.make_request('GET', 'semester-budgets', expected_status=200)
+        success = data is not None and isinstance(data, list)
+        self.log_test("Get Semester Budgets", success,
+                     details=f"Found {len(data) if data else 0} semesters",
+                     error=error or "")
+        return success
+
+    def test_loan_stretch_calculator(self):
+        """Test loan stretch calculator"""
+        from datetime import datetime, timedelta
+        end_date = datetime.now() + timedelta(days=90)
+        
+        stretch_data = {
+            "loan_amount": 2000.00,
+            "semester_end_date": end_date.isoformat()
+        }
+        
+        data, error = self.make_request('POST', 'loan-stretch', stretch_data, 200)
+        success = data is not None and 'days_remaining' in data and 'warning_level' in data
+        self.log_test("Loan Stretch Calculator", success,
+                     details=f"Days remaining: {data.get('days_remaining') if data else 'None'}, Warning: {data.get('warning_level') if data else 'None'}",
+                     error=error or "")
+        return success
+
+    def test_create_house(self):
+        """Test creating a house"""
+        house_data = {
+            "name": "Test Student House",
+            "monthly_rent": 1200.00,
+            "housemates": []
+        }
+        
+        data, error = self.make_request('POST', 'houses', house_data, 200)
+        success = data is not None and 'house_id' in data
+        if success and data:
+            self.created_houses.append(data['house_id'])
+        
+        self.log_test("Create House", success,
+                     details=f"House ID: {data.get('house_id') if data else 'None'}",
+                     error=error or "")
+        return success
+
+    def test_get_houses(self):
+        """Test getting houses"""
+        data, error = self.make_request('GET', 'houses', expected_status=200)
+        success = data is not None and isinstance(data, list)
+        self.log_test("Get Houses", success,
+                     details=f"Found {len(data) if data else 0} houses",
+                     error=error or "")
+        return success
+
+    def test_create_bill(self):
+        """Test creating a bill"""
+        if not self.created_houses:
+            self.log_test("Create Bill", False, error="No houses created to test")
+            return False
+        
+        from datetime import datetime, timedelta
+        due_date = datetime.now() + timedelta(days=30)
+        
+        bill_data = {
+            "house_id": self.created_houses[0],
+            "name": "Test Electricity Bill",
+            "amount": 80.00,
+            "due_date": due_date.isoformat(),
+            "split_equally": True
+        }
+        
+        data, error = self.make_request('POST', f'houses/{self.created_houses[0]}/bills', bill_data, 200)
+        success = data is not None and 'bill_id' in data
+        if success and data:
+            self.created_bills.append(data['bill_id'])
+        
+        self.log_test("Create Bill", success,
+                     details=f"Bill ID: {data.get('bill_id') if data else 'None'}",
+                     error=error or "")
+        return success
+
+    def test_get_student_discounts(self):
+        """Test getting student discounts (mocked)"""
+        data, error = self.make_request('GET', 'discounts', expected_status=200)
+        success = data is not None and isinstance(data, list) and len(data) > 0
+        self.log_test("Get Student Discounts", success,
+                     details=f"Found {len(data) if data else 0} discounts",
+                     error=error or "")
+        return success
+
+    def test_get_local_costs(self):
+        """Test getting local costs (mocked)"""
+        data, error = self.make_request('GET', 'local-costs', expected_status=200)
+        success = data is not None and isinstance(data, list) and len(data) > 0
+        self.log_test("Get Local Costs", success,
+                     details=f"Found {len(data) if data else 0} universities",
+                     error=error or "")
+        return success
+
+    def test_ai_chat_premium_required(self):
+        """Test AI chat requires premium"""
+        chat_data = {
+            "message": "How can I budget better?"
+        }
+        
+        # Should fail for free users
+        data, error = self.make_request('POST', 'ai/chat', chat_data, 403)
+        success = error is None  # 403 is expected for free users
+        self.log_test("AI Chat Premium Required", success,
+                     details="Correctly blocked for free users",
+                     error=error or "")
+        return success
+
+    def test_create_guardian_link(self):
+        """Test creating guardian link"""
+        guardian_data = {
+            "guardian_email": "parent@example.com",
+            "access_level": "limited"
+        }
+        
+        data, error = self.make_request('POST', 'guardian-links', guardian_data, 200)
+        success = data is not None and 'link_id' in data and 'share_token' in data
+        if success and data:
+            self.created_guardian_links.append(data['link_id'])
+        
+        self.log_test("Create Guardian Link", success,
+                     details=f"Link ID: {data.get('link_id') if data else 'None'}",
+                     error=error or "")
+        return success
+
+    def test_get_guardian_links(self):
+        """Test getting guardian links"""
+        data, error = self.make_request('GET', 'guardian-links', expected_status=200)
+        success = data is not None and isinstance(data, list)
+        self.log_test("Get Guardian Links", success,
+                     details=f"Found {len(data) if data else 0} links",
+                     error=error or "")
+        return success
+
+    def test_create_recurring_transaction(self):
+        """Test creating recurring transaction"""
+        from datetime import datetime, timedelta
+        start_date = datetime.now()
+        
+        recurring_data = {
+            "amount": 50.00,
+            "description": "Weekly groceries",
+            "transaction_type": "expense",
+            "category": "groceries",
+            "frequency": "weekly",
+            "start_date": start_date.isoformat()
+        }
+        
+        data, error = self.make_request('POST', 'recurring-transactions', recurring_data, 200)
+        success = data is not None and 'recurring_id' in data
+        if success and data:
+            self.created_recurring.append(data['recurring_id'])
+        
+        self.log_test("Create Recurring Transaction", success,
+                     details=f"Recurring ID: {data.get('recurring_id') if data else 'None'}",
+                     error=error or "")
+        return success
+
+    def test_get_recurring_transactions(self):
+        """Test getting recurring transactions"""
+        data, error = self.make_request('GET', 'recurring-transactions', expected_status=200)
+        success = data is not None and isinstance(data, list)
+        self.log_test("Get Recurring Transactions", success,
+                     details=f"Found {len(data) if data else 0} recurring transactions",
+                     error=error or "")
+        return success
+
+    def test_get_alerts(self):
+        """Test getting alerts"""
+        data, error = self.make_request('GET', 'alerts', expected_status=200)
+        success = data is not None and isinstance(data, list)
+        self.log_test("Get Alerts", success,
+                     details=f"Found {len(data) if data else 0} alerts",
+                     error=error or "")
+        return success
+
+    def test_csv_export_transactions(self):
+        """Test CSV export of transactions"""
+        # This endpoint returns CSV, not JSON
+        url = f"{self.base_url}/export/transactions"
+        try:
+            response = self.session.get(url)
+            success = response.status_code == 200 and 'text/csv' in response.headers.get('content-type', '')
+            self.log_test("CSV Export Transactions", success,
+                         details=f"Content-Type: {response.headers.get('content-type', 'None')}",
+                         error="" if success else f"Status: {response.status_code}")
+        except Exception as e:
+            self.log_test("CSV Export Transactions", False, error=str(e))
+        return success
+
     def test_logout(self):
         """Test user logout"""
         data, error = self.make_request('POST', 'auth/logout', expected_status=200)
@@ -292,7 +517,7 @@ class StudentBudgetAPITester:
 
     def run_all_tests(self):
         """Run all API tests"""
-        print("🚀 Starting StudentBudget API Tests...")
+        print("🚀 Starting UniFinance API Tests...")
         print(f"📍 Testing against: {self.base_url}")
         print("=" * 60)
         
@@ -323,9 +548,42 @@ class StudentBudgetAPITester:
                 # Analytics
                 self.test_analytics_summary()
                 
-                # AI Insights (premium feature)
+                # NEW UNIFINANCE FEATURES
+                # Semester budgets
+                self.test_create_semester_budget()
+                self.test_get_semester_budgets()
+                self.test_loan_stretch_calculator()
+                
+                # Housemates & Bills
+                self.test_create_house()
+                self.test_get_houses()
+                self.test_create_bill()
+                
+                # Student discounts & local costs (mocked)
+                self.test_get_student_discounts()
+                self.test_get_local_costs()
+                
+                # Guardian links
+                self.test_create_guardian_link()
+                self.test_get_guardian_links()
+                
+                # Recurring transactions
+                self.test_create_recurring_transaction()
+                self.test_get_recurring_transactions()
+                
+                # Alerts
+                self.test_get_alerts()
+                
+                # CSV Export
+                self.test_csv_export_transactions()
+                
+                # AI features (premium required)
                 self.test_ai_insights_premium_required()
-                self.test_ai_insights_with_premium()
+                self.test_ai_chat_premium_required()
+                
+                # Test with premium
+                if self.test_subscription_upgrade():
+                    self.test_ai_insights_with_premium()
                 
                 # Logout
                 self.test_logout()
@@ -342,7 +600,7 @@ class StudentBudgetAPITester:
             return 1
 
 def main():
-    tester = StudentBudgetAPITester()
+    tester = UniFinanceAPITester()
     return tester.run_all_tests()
 
 if __name__ == "__main__":

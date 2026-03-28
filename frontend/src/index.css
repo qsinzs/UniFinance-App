@@ -4,7 +4,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Cabinet Grotesk - Using a similar alternative since it's a paid font */
+/* Cabinet Grotesk */
 @font-face {
   font-family: 'Cabinet Grotesk';
   src: url('https://fonts.cdnfonts.com/s/91271/CabinetGrotesk-Extrabold.woff') format('woff');
@@ -13,7 +13,7 @@
 }
 
 :root {
-  /* StudentBudget Neo-Brutalist Palette */
+  /* UniFinance Neo-Brutalist Palette */
   --background: #FAF9F6;
   --text-primary: #0A0A0A;
   --text-secondary: #4A4A4A;
@@ -32,6 +32,16 @@
   --textbooks: #FBE7C6;
   --transport: #A0E7E5;
   --entertainment: #CDB4DB;
+  --groceries: #98D8AA;
+  --utilities: #87CEEB;
+  --subscriptions: #DDA0DD;
+  --health: #98FB98;
+  --clothing: #FFB6C1;
+  
+  /* Status colors */
+  --safe: #22C55E;
+  --warning: #F97316;
+  --critical: #EF4444;
 }
 
 * {
@@ -67,6 +77,13 @@ h1, h2, h3, h4, h5, h6 {
   transform: translate(-2px, -2px);
 }
 
+.neo-card-static {
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 0.5rem;
+  box-shadow: 4px 4px 0px 0px rgba(10, 10, 10, 1);
+}
+
 /* Neo-Brutalist Button */
 .neo-btn {
   background: var(--primary);
@@ -96,6 +113,14 @@ h1, h2, h3, h4, h5, h6 {
 
 .neo-btn-purple {
   background: var(--premium-purple);
+}
+
+.neo-btn-blue {
+  background: var(--accent-blue);
+}
+
+.neo-btn-yellow {
+  background: var(--accent-yellow);
 }
 
 /* Neo-Brutalist Input */
@@ -136,14 +161,19 @@ h1, h2, h3, h4, h5, h6 {
 .category-textbooks { background-color: var(--textbooks); }
 .category-transport { background-color: var(--transport); }
 .category-entertainment { background-color: var(--entertainment); }
-.category-utilities { background-color: var(--accent-blue); }
+.category-utilities { background-color: var(--utilities); }
+.category-groceries { background-color: var(--groceries); }
+.category-subscriptions { background-color: var(--subscriptions); }
+.category-health { background-color: var(--health); }
+.category-clothing { background-color: var(--clothing); }
 .category-other { background-color: #E5E5E5; }
 
 /* Income categories */
 .category-student_loan { background-color: var(--primary); }
 .category-part_time_job { background-color: var(--accent-blue); }
 .category-grants { background-color: var(--accent-yellow); }
-.category-allowance { background-color: var(--accent-purple); }
+.category-bursary { background-color: var(--accent-purple); }
+.category-allowance { background-color: var(--secondary); }
 
 /* Premium badge */
 .premium-badge {
@@ -155,6 +185,11 @@ h1, h2, h3, h4, h5, h6 {
   font-weight: 600;
   color: var(--text-primary);
 }
+
+/* Status badges */
+.status-safe { background-color: var(--safe); color: white; }
+.status-warning { background-color: var(--warning); color: white; }
+.status-critical { background-color: var(--critical); color: white; }
 
 /* Animation */
 @keyframes fadeInUp {
@@ -177,6 +212,16 @@ h1, h2, h3, h4, h5, h6 {
 .animate-delay-300 { animation-delay: 0.3s; }
 .animate-delay-400 { animation-delay: 0.4s; }
 
+/* Pulse animation for alerts */
+@keyframes pulse-border {
+  0%, 100% { border-color: var(--border); }
+  50% { border-color: var(--critical); }
+}
+
+.pulse-alert {
+  animation: pulse-border 2s ease-in-out infinite;
+}
+
 /* Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
@@ -194,6 +239,55 @@ h1, h2, h3, h4, h5, h6 {
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--text-primary);
+}
+
+/* Mobile responsive sidebar */
+@media (max-width: 768px) {
+  .sidebar-desktop {
+    display: none;
+  }
+  
+  .main-content {
+    margin-left: 0 !important;
+    padding: 1rem !important;
+  }
+  
+  .mobile-nav {
+    display: flex !important;
+  }
+}
+
+@media (min-width: 769px) {
+  .mobile-nav {
+    display: none !important;
+  }
+}
+
+/* Chat interface */
+.chat-bubble {
+  max-width: 80%;
+  padding: 1rem;
+  border-radius: 1rem;
+  border: 2px solid var(--border);
+}
+
+.chat-bubble-user {
+  background-color: var(--primary);
+  margin-left: auto;
+  border-bottom-right-radius: 0.25rem;
+}
+
+.chat-bubble-ai {
+  background-color: var(--premium-purple);
+  margin-right: auto;
+  border-bottom-left-radius: 0.25rem;
+}
+
+/* Exam mode indicator */
+.exam-mode-active {
+  background: linear-gradient(45deg, var(--accent-yellow), var(--warning));
+  border: 2px solid var(--border);
+  animation: pulse-border 3s ease-in-out infinite;
 }
 
 /* Shadcn overrides for Neo-Brutalist */
@@ -228,5 +322,38 @@ h1, h2, h3, h4, h5, h6 {
   }
   body {
     @apply bg-[#FAF9F6] text-[#0A0A0A];
+  }
+}
+
+/* Runway gauge */
+.runway-gauge {
+  position: relative;
+  height: 120px;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.runway-bar {
+  flex: 1;
+  border: 1px solid var(--border);
+  border-radius: 2px 2px 0 0;
+  transition: height 0.3s ease;
+}
+
+/* Bento grid */
+.bento-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+}
+
+@media (min-width: 1024px) {
+  .bento-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  
+  .bento-span-2 {
+    grid-column: span 2;
   }
 }

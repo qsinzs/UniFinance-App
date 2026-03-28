@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import axios from 'axios';
 import { motion } from 'framer-motion';
@@ -17,7 +17,17 @@ import {
   Plus,
   TrendUp,
   TrendDown,
-  CurrencyGbp
+  CurrencyGbp,
+  Calendar,
+  UsersThree,
+  Tag,
+  MapPin,
+  ChatCircle,
+  Bell,
+  Warning,
+  List,
+  X,
+  BookOpen
 } from '@phosphor-icons/react';
 import { Button } from '../components/ui/button';
 import { 
@@ -41,12 +51,16 @@ import { toast } from 'sonner';
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const EXPENSE_CATEGORIES = [
-  { value: 'food', label: 'Food & Groceries', color: '#B4F8C8' },
+  { value: 'food', label: 'Food & Dining', color: '#B4F8C8' },
+  { value: 'groceries', label: 'Groceries', color: '#98D8AA' },
   { value: 'rent', label: 'Rent', color: '#FFAEBC' },
-  { value: 'textbooks', label: 'Textbooks', color: '#FBE7C6' },
+  { value: 'textbooks', label: 'Textbooks & Supplies', color: '#FBE7C6' },
   { value: 'transport', label: 'Transport', color: '#A0E7E5' },
   { value: 'entertainment', label: 'Entertainment', color: '#CDB4DB' },
-  { value: 'utilities', label: 'Utilities', color: '#A0E7E5' },
+  { value: 'utilities', label: 'Utilities', color: '#87CEEB' },
+  { value: 'subscriptions', label: 'Subscriptions', color: '#DDA0DD' },
+  { value: 'health', label: 'Health', color: '#98FB98' },
+  { value: 'clothing', label: 'Clothing', color: '#FFB6C1' },
   { value: 'other', label: 'Other', color: '#E5E5E5' },
 ];
 
@@ -54,33 +68,157 @@ const INCOME_CATEGORIES = [
   { value: 'student_loan', label: 'Student Loan', color: '#B4F8C8' },
   { value: 'part_time_job', label: 'Part-time Job', color: '#A0E7E5' },
   { value: 'grants', label: 'Grants/Bursaries', color: '#FBE7C6' },
-  { value: 'allowance', label: 'Family Allowance', color: '#CDB4DB' },
+  { value: 'bursary', label: 'Bursary', color: '#CDB4DB' },
+  { value: 'allowance', label: 'Family Allowance', color: '#FFAEBC' },
   { value: 'other', label: 'Other', color: '#E5E5E5' },
 ];
 
-function Sidebar() {
+function MobileNav({ isOpen, setIsOpen }) {
   const { user, logout, isPremium } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
 
   const navItems = [
     { path: '/dashboard', icon: House, label: 'Dashboard' },
     { path: '/transactions', icon: Receipt, label: 'Transactions' },
     { path: '/budgets', icon: ChartPie, label: 'Budgets' },
+    { path: '/semester', icon: Calendar, label: 'Semester' },
     { path: '/savings', icon: PiggyBank, label: 'Savings' },
-    { path: '/insights', icon: Sparkle, label: 'AI Insights', premium: true },
+    { path: '/housemates', icon: UsersThree, label: 'Housemates' },
+    { path: '/discounts', icon: Tag, label: 'Discounts' },
+    { path: '/local-costs', icon: MapPin, label: 'Local Costs' },
+    { path: '/ai-chat', icon: ChatCircle, label: 'AI Coach', premium: true },
+    { path: '/insights', icon: Sparkle, label: 'Insights', premium: true },
     { path: '/settings', icon: GearSix, label: 'Settings' },
   ];
 
+  if (!isOpen) return null;
+
   return (
-    <aside className="fixed left-0 top-0 h-full w-64 bg-white border-r-2 border-[#0A0A0A] p-4 flex flex-col z-40">
-      <div className="flex items-center gap-2 mb-8">
+    <div className="fixed inset-0 bg-black/50 z-50 md:hidden" onClick={() => setIsOpen(false)}>
+      <div className="fixed left-0 top-0 h-full w-72 bg-white border-r-2 border-[#0A0A0A] p-4 overflow-y-auto" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center gap-2">
+            <div className="w-10 h-10 bg-[#B4F8C8] border-2 border-[#0A0A0A] rounded-lg flex items-center justify-center">
+              <Wallet size={24} weight="duotone" />
+            </div>
+            <span className="text-lg font-extrabold">UniFinance</span>
+          </div>
+          <Button variant="ghost" size="icon" onClick={() => setIsOpen(false)}>
+            <X size={24} />
+          </Button>
+        </div>
+
+        <nav className="space-y-2">
+          {navItems.map((item) => {
+            const isActive = location.pathname === item.path;
+            const Icon = item.icon;
+            
+            return (
+              <Link
+                key={item.path}
+                to={item.path}
+                onClick={() => setIsOpen(false)}
+                className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-all ${
+                  isActive 
+                    ? 'bg-[#B4F8C8] border-2 border-[#0A0A0A] shadow-[2px_2px_0px_0px_rgba(10,10,10,1)]' 
+                    : 'hover:bg-[#FAF9F6]'
+                }`}
+              >
+                <Icon size={22} weight={isActive ? "fill" : "duotone"} />
+                <span className="font-semibold">{item.label}</span>
+                {item.premium && !isPremium && (
+                  <span className="ml-auto text-xs bg-[#B4A0FF] px-2 py-0.5 rounded border border-[#0A0A0A]">PRO</span>
+                )}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="border-t-2 border-[#0A0A0A] pt-4 mt-4">
+          <div className="flex items-center gap-3 mb-4 px-2">
+            <div className="w-10 h-10 bg-[#FFAEBC] border-2 border-[#0A0A0A] rounded-full flex items-center justify-center">
+              {user?.picture ? (
+                <img src={user.picture} alt={user.name} className="w-full h-full rounded-full" />
+              ) : (
+                <span className="font-bold">{user?.name?.charAt(0) || 'U'}</span>
+              )}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="font-semibold truncate">{user?.name}</p>
+              <p className="text-xs text-[#4A4A4A]">{user?.subscription_tier}</p>
+            </div>
+          </div>
+          <Button
+            onClick={() => { logout(); navigate('/'); setIsOpen(false); }}
+            variant="ghost"
+            className="w-full justify-start gap-2"
+          >
+            <SignOut size={20} /> Sign Out
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Sidebar() {
+  const { user, logout, isPremium } = useAuth();
+  const location = useLocation();
+  const [alerts, setAlerts] = useState([]);
+
+  const navItems = [
+    { path: '/dashboard', icon: House, label: 'Dashboard' },
+    { path: '/transactions', icon: Receipt, label: 'Transactions' },
+    { path: '/budgets', icon: ChartPie, label: 'Budgets' },
+    { path: '/semester', icon: Calendar, label: 'Semester' },
+    { path: '/savings', icon: PiggyBank, label: 'Savings' },
+    { path: '/housemates', icon: UsersThree, label: 'Housemates' },
+    { path: '/discounts', icon: Tag, label: 'Discounts' },
+    { path: '/local-costs', icon: MapPin, label: 'Local Costs' },
+    { path: '/ai-chat', icon: ChatCircle, label: 'AI Coach', premium: true },
+    { path: '/insights', icon: Sparkle, label: 'Insights', premium: true },
+    { path: '/settings', icon: GearSix, label: 'Settings' },
+  ];
+
+  useEffect(() => {
+    const fetchAlerts = async () => {
+      try {
+        const res = await axios.get(`${API}/alerts?unread_only=true`);
+        setAlerts(res.data);
+      } catch (e) {
+        console.error('Failed to fetch alerts');
+      }
+    };
+    fetchAlerts();
+  }, []);
+
+  return (
+    <aside className="sidebar-desktop fixed left-0 top-0 h-full w-64 bg-white border-r-2 border-[#0A0A0A] p-4 flex flex-col z-40 overflow-y-auto">
+      <div className="flex items-center gap-2 mb-6">
         <div className="w-10 h-10 bg-[#B4F8C8] border-2 border-[#0A0A0A] rounded-lg flex items-center justify-center">
           <Wallet size={24} weight="duotone" />
         </div>
-        <span className="text-lg font-extrabold tracking-tight">StudentBudget</span>
+        <span className="text-lg font-extrabold tracking-tight">UniFinance</span>
       </div>
 
-      <nav className="flex-1 space-y-2">
+      {/* Exam Mode Indicator */}
+      {user?.exam_mode_enabled && (
+        <div className="exam-mode-active rounded-lg p-3 mb-4 flex items-center gap-2">
+          <BookOpen size={20} weight="fill" />
+          <span className="text-sm font-semibold">Exam Mode Active</span>
+        </div>
+      )}
+
+      {/* Alerts */}
+      {alerts.length > 0 && (
+        <Link to="/settings" className="neo-card p-3 mb-4 bg-[#FFAEBC] flex items-center gap-2 pulse-alert">
+          <Bell size={20} weight="fill" />
+          <span className="text-sm font-semibold">{alerts.length} new alerts</span>
+        </Link>
+      )}
+
+      <nav className="flex-1 space-y-1">
         {navItems.map((item) => {
           const isActive = location.pathname === item.path;
           const Icon = item.icon;
@@ -89,17 +227,17 @@ function Sidebar() {
             <Link
               key={item.path}
               to={item.path}
-              className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-all ${
+              className={`flex items-center gap-3 px-4 py-2.5 rounded-lg transition-all ${
                 isActive 
                   ? 'bg-[#B4F8C8] border-2 border-[#0A0A0A] shadow-[2px_2px_0px_0px_rgba(10,10,10,1)]' 
                   : 'hover:bg-[#FAF9F6]'
               }`}
               data-testid={`nav-${item.label.toLowerCase().replace(' ', '-')}`}
             >
-              <Icon size={22} weight={isActive ? "fill" : "duotone"} />
-              <span className="font-semibold">{item.label}</span>
+              <Icon size={20} weight={isActive ? "fill" : "duotone"} />
+              <span className="font-medium text-sm">{item.label}</span>
               {item.premium && !isPremium && (
-                <span className="ml-auto text-xs bg-[#B4A0FF] px-2 py-0.5 rounded border border-[#0A0A0A]">PRO</span>
+                <span className="ml-auto text-xs bg-[#B4A0FF] px-1.5 py-0.5 rounded border border-[#0A0A0A]">PRO</span>
               )}
             </Link>
           );
@@ -108,16 +246,16 @@ function Sidebar() {
 
       <div className="border-t-2 border-[#0A0A0A] pt-4 mt-4">
         <div className="flex items-center gap-3 mb-4">
-          <div className="w-10 h-10 bg-[#FFAEBC] border-2 border-[#0A0A0A] rounded-full flex items-center justify-center">
+          <div className="w-10 h-10 bg-[#FFAEBC] border-2 border-[#0A0A0A] rounded-full flex items-center justify-center overflow-hidden">
             {user?.picture ? (
-              <img src={user.picture} alt={user.name} className="w-full h-full rounded-full" />
+              <img src={user.picture} alt={user.name} className="w-full h-full object-cover" />
             ) : (
               <span className="font-bold">{user?.name?.charAt(0) || 'U'}</span>
             )}
           </div>
           <div className="flex-1 min-w-0">
-            <p className="font-semibold truncate">{user?.name || 'User'}</p>
-            <p className="text-xs text-[#4A4A4A] truncate">{user?.subscription_tier || 'free'}</p>
+            <p className="font-semibold truncate text-sm">{user?.name || 'User'}</p>
+            <p className="text-xs text-[#4A4A4A] truncate capitalize">{user?.subscription_tier || 'free'}</p>
           </div>
         </div>
         <Button
@@ -140,6 +278,8 @@ function AddTransactionDialog({ onSuccess }) {
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('');
+  const [isRecurring, setIsRecurring] = useState(false);
+  const [frequency, setFrequency] = useState('');
   const [loading, setLoading] = useState(false);
 
   const categories = transactionType === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
@@ -158,12 +298,16 @@ function AddTransactionDialog({ onSuccess }) {
         description,
         transaction_type: transactionType,
         category,
+        is_recurring: isRecurring,
+        recurrence_frequency: isRecurring ? frequency : null,
       });
       toast.success('Transaction added!');
       setOpen(false);
       setAmount('');
       setDescription('');
       setCategory('');
+      setIsRecurring(false);
+      setFrequency('');
       onSuccess?.();
     } catch (error) {
       toast.error('Failed to add transaction');
@@ -176,10 +320,10 @@ function AddTransactionDialog({ onSuccess }) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button className="neo-btn text-[#0A0A0A] inline-flex items-center gap-2" data-testid="add-transaction-button">
-          <Plus size={20} weight="bold" /> Add Transaction
+          <Plus size={20} weight="bold" /> Add
         </Button>
       </DialogTrigger>
-      <DialogContent className="neo-card max-w-md">
+      <DialogContent className="neo-card max-w-md max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-xl font-extrabold">Add Transaction</DialogTitle>
         </DialogHeader>
@@ -193,7 +337,6 @@ function AddTransactionDialog({ onSuccess }) {
                   ? 'bg-[#FFAEBC] shadow-[2px_2px_0px_0px_rgba(10,10,10,1)]' 
                   : 'bg-white'
               }`}
-              data-testid="type-expense-button"
             >
               <CaretDown size={18} className="mr-1" /> Expense
             </Button>
@@ -205,7 +348,6 @@ function AddTransactionDialog({ onSuccess }) {
                   ? 'bg-[#B4F8C8] shadow-[2px_2px_0px_0px_rgba(10,10,10,1)]' 
                   : 'bg-white'
               }`}
-              data-testid="type-income-button"
             >
               <CaretUp size={18} className="mr-1" /> Income
             </Button>
@@ -231,9 +373,9 @@ function AddTransactionDialog({ onSuccess }) {
               <SelectTrigger className="neo-input mt-1" data-testid="transaction-category-select">
                 <SelectValue placeholder="Select category" />
               </SelectTrigger>
-              <SelectContent className="neo-card">
+              <SelectContent className="neo-card max-h-60">
                 {categories.map((cat) => (
-                  <SelectItem key={cat.value} value={cat.value} data-testid={`category-${cat.value}`}>
+                  <SelectItem key={cat.value} value={cat.value}>
                     <div className="flex items-center gap-2">
                       <div 
                         className="w-3 h-3 rounded border border-[#0A0A0A]"
@@ -258,6 +400,31 @@ function AddTransactionDialog({ onSuccess }) {
             />
           </div>
 
+          <div className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              id="recurring"
+              checked={isRecurring}
+              onChange={(e) => setIsRecurring(e.target.checked)}
+              className="w-5 h-5 border-2 border-[#0A0A0A] rounded"
+            />
+            <Label htmlFor="recurring" className="font-semibold cursor-pointer">Recurring transaction</Label>
+          </div>
+
+          {isRecurring && (
+            <Select value={frequency} onValueChange={setFrequency}>
+              <SelectTrigger className="neo-input">
+                <SelectValue placeholder="Select frequency" />
+              </SelectTrigger>
+              <SelectContent className="neo-card">
+                <SelectItem value="weekly">Weekly</SelectItem>
+                <SelectItem value="biweekly">Bi-weekly</SelectItem>
+                <SelectItem value="monthly">Monthly</SelectItem>
+                <SelectItem value="termly">Termly</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
+
           <Button 
             type="submit" 
             className="neo-btn w-full text-[#0A0A0A]" 
@@ -276,16 +443,20 @@ export default function Dashboard() {
   const { user, isPremium } = useAuth();
   const [summary, setSummary] = useState(null);
   const [recentTransactions, setRecentTransactions] = useState([]);
+  const [currentSemester, setCurrentSemester] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const fetchData = async () => {
     try {
-      const [summaryRes, transactionsRes] = await Promise.all([
+      const [summaryRes, transactionsRes, semesterRes] = await Promise.all([
         axios.get(`${API}/analytics/summary`),
         axios.get(`${API}/transactions?limit=5`),
+        axios.get(`${API}/semester-budgets/current`).catch(() => ({ data: null })),
       ]);
       setSummary(summaryRes.data);
       setRecentTransactions(transactionsRes.data);
+      setCurrentSemester(semesterRes.data);
     } catch (error) {
       console.error('Failed to fetch dashboard data:', error);
     } finally {
@@ -310,18 +481,35 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen bg-[#FAF9F6]">
       <Sidebar />
+      <MobileNav isOpen={mobileNavOpen} setIsOpen={setMobileNavOpen} />
       
-      <main className="ml-64 p-8" data-testid="dashboard-main">
+      {/* Mobile Header */}
+      <div className="mobile-nav fixed top-0 left-0 right-0 bg-white border-b-2 border-[#0A0A0A] p-4 z-30 flex items-center justify-between">
+        <Button variant="ghost" size="icon" onClick={() => setMobileNavOpen(true)}>
+          <List size={24} />
+        </Button>
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 bg-[#B4F8C8] border-2 border-[#0A0A0A] rounded-lg flex items-center justify-center">
+            <Wallet size={18} weight="duotone" />
+          </div>
+          <span className="font-bold">UniFinance</span>
+        </div>
+        <AddTransactionDialog onSuccess={fetchData} />
+      </div>
+      
+      <main className="main-content ml-64 p-8 pt-20 md:pt-8" data-testid="dashboard-main">
         <div className="max-w-6xl mx-auto">
           {/* Header */}
-          <div className="flex justify-between items-center mb-8">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
             <div>
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
                 Hey, {user?.name?.split(' ')[0] || 'there'}! 👋
               </h1>
               <p className="text-[#4A4A4A]">Here's your financial overview</p>
             </div>
-            <AddTransactionDialog onSuccess={fetchData} />
+            <div className="hidden md:block">
+              <AddTransactionDialog onSuccess={fetchData} />
+            </div>
           </div>
 
           {loading ? (
@@ -336,7 +524,7 @@ export default function Dashboard() {
           ) : (
             <>
               {/* Stats Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 mb-8">
                 <motion.div 
                   className="neo-card p-6 bg-[#B4F8C8]"
                   initial={{ opacity: 0, y: 20 }}
@@ -347,8 +535,8 @@ export default function Dashboard() {
                     <span className="text-[#4A4A4A] font-medium">Total Income</span>
                     <TrendUp size={24} weight="duotone" />
                   </div>
-                  <p className="text-3xl font-extrabold flex items-center">
-                    <CurrencyGbp size={28} weight="bold" />
+                  <p className="text-2xl sm:text-3xl font-extrabold flex items-center">
+                    <CurrencyGbp size={24} weight="bold" />
                     {summary?.total_income?.toFixed(2) || '0.00'}
                   </p>
                   <p className="text-sm text-[#4A4A4A] mt-1">This month</p>
@@ -365,8 +553,8 @@ export default function Dashboard() {
                     <span className="text-[#4A4A4A] font-medium">Total Expenses</span>
                     <TrendDown size={24} weight="duotone" />
                   </div>
-                  <p className="text-3xl font-extrabold flex items-center">
-                    <CurrencyGbp size={28} weight="bold" />
+                  <p className="text-2xl sm:text-3xl font-extrabold flex items-center">
+                    <CurrencyGbp size={24} weight="bold" />
                     {summary?.total_expenses?.toFixed(2) || '0.00'}
                   </p>
                   <p className="text-sm text-[#4A4A4A] mt-1">This month</p>
@@ -383,10 +571,10 @@ export default function Dashboard() {
                     <span className="text-[#4A4A4A] font-medium">Balance</span>
                     <Wallet size={24} weight="duotone" />
                   </div>
-                  <p className={`text-3xl font-extrabold flex items-center ${
+                  <p className={`text-2xl sm:text-3xl font-extrabold flex items-center ${
                     (summary?.balance || 0) < 0 ? 'text-red-600' : ''
                   }`}>
-                    <CurrencyGbp size={28} weight="bold" />
+                    <CurrencyGbp size={24} weight="bold" />
                     {summary?.balance?.toFixed(2) || '0.00'}
                   </p>
                   <p className="text-sm text-[#4A4A4A] mt-1">
@@ -394,6 +582,40 @@ export default function Dashboard() {
                   </p>
                 </motion.div>
               </div>
+
+              {/* Semester Budget Card (if exists) */}
+              {currentSemester && (
+                <motion.div 
+                  className="neo-card p-6 mb-8 bg-[#FBE7C6]"
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.25 }}
+                  data-testid="semester-card"
+                >
+                  <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
+                    <div>
+                      <h2 className="text-xl font-bold">{currentSemester.semester_name}</h2>
+                      <p className="text-[#4A4A4A] text-sm">
+                        £{currentSemester.remaining?.toFixed(2)} remaining of £{currentSemester.total_income?.toFixed(2)}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-2xl font-extrabold">{currentSemester.predicted_runway_days}</p>
+                      <p className="text-sm text-[#4A4A4A]">days until money runs out</p>
+                    </div>
+                  </div>
+                  <div className="neo-progress">
+                    <div 
+                      className="neo-progress-fill bg-[#B4F8C8]"
+                      style={{ width: `${Math.min((currentSemester.remaining / currentSemester.total_income) * 100, 100)}%` }}
+                    />
+                  </div>
+                  <div className="flex justify-between mt-2 text-sm">
+                    <span>Daily budget: £{currentSemester.daily_budget?.toFixed(2)}</span>
+                    <Link to="/semester" className="font-semibold text-[#0A0A0A] hover:underline">View details →</Link>
+                  </div>
+                </motion.div>
+              )}
 
               {/* Spending by Category & Recent Transactions */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -410,15 +632,16 @@ export default function Dashboard() {
                     <div className="space-y-3">
                       {Object.entries(summary.category_breakdown)
                         .sort((a, b) => b[1] - a[1])
+                        .slice(0, 5)
                         .map(([category, amount]) => {
                           const percentage = (amount / summary.total_expenses) * 100;
                           return (
                             <div key={category}>
                               <div className="flex justify-between mb-1">
-                                <span className="font-medium capitalize">{getCategoryLabel(category)}</span>
-                                <span className="font-bold">£{amount.toFixed(2)}</span>
+                                <span className="font-medium text-sm">{getCategoryLabel(category)}</span>
+                                <span className="font-bold text-sm">£{amount.toFixed(2)}</span>
                               </div>
-                              <div className="neo-progress">
+                              <div className="neo-progress h-4">
                                 <div 
                                   className="neo-progress-fill"
                                   style={{ 
@@ -435,7 +658,6 @@ export default function Dashboard() {
                     <div className="text-center py-8 text-[#4A4A4A]">
                       <Receipt size={48} className="mx-auto mb-2 opacity-50" />
                       <p>No expenses this month yet</p>
-                      <p className="text-sm">Add your first transaction!</p>
                     </div>
                   )}
                 </motion.div>
@@ -462,7 +684,7 @@ export default function Dashboard() {
                           className="flex items-center gap-3 p-3 bg-[#FAF9F6] rounded-lg border-2 border-[#0A0A0A]"
                         >
                           <div 
-                            className="w-10 h-10 rounded-lg border-2 border-[#0A0A0A] flex items-center justify-center"
+                            className="w-10 h-10 rounded-lg border-2 border-[#0A0A0A] flex items-center justify-center flex-shrink-0"
                             style={{ backgroundColor: getCategoryColor(txn.category) }}
                           >
                             {txn.transaction_type === 'income' ? (
@@ -472,14 +694,14 @@ export default function Dashboard() {
                             )}
                           </div>
                           <div className="flex-1 min-w-0">
-                            <p className="font-semibold truncate">
+                            <p className="font-semibold truncate text-sm">
                               {txn.description || getCategoryLabel(txn.category)}
                             </p>
                             <p className="text-xs text-[#4A4A4A]">
                               {new Date(txn.date).toLocaleDateString('en-GB')}
                             </p>
                           </div>
-                          <p className={`font-bold ${
+                          <p className={`font-bold text-sm ${
                             txn.transaction_type === 'income' ? 'text-green-600' : 'text-[#0A0A0A]'
                           }`}>
                             {txn.transaction_type === 'income' ? '+' : '-'}£{txn.amount.toFixed(2)}
@@ -491,34 +713,53 @@ export default function Dashboard() {
                     <div className="text-center py-8 text-[#4A4A4A]">
                       <Receipt size={48} className="mx-auto mb-2 opacity-50" />
                       <p>No transactions yet</p>
-                      <p className="text-sm">Start tracking your spending!</p>
                     </div>
                   )}
                 </motion.div>
               </div>
 
+              {/* Quick Actions */}
+              <motion.div 
+                className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-8"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.5 }}
+              >
+                <Link to="/discounts" className="neo-card p-4 text-center hover:bg-[#FBE7C6] transition-colors">
+                  <Tag size={32} className="mx-auto mb-2" weight="duotone" />
+                  <p className="font-semibold text-sm">Find Discounts</p>
+                </Link>
+                <Link to="/local-costs" className="neo-card p-4 text-center hover:bg-[#A0E7E5] transition-colors">
+                  <MapPin size={32} className="mx-auto mb-2" weight="duotone" />
+                  <p className="font-semibold text-sm">Local Costs</p>
+                </Link>
+                <Link to="/housemates" className="neo-card p-4 text-center hover:bg-[#FFAEBC] transition-colors">
+                  <UsersThree size={32} className="mx-auto mb-2" weight="duotone" />
+                  <p className="font-semibold text-sm">Split Bills</p>
+                </Link>
+                <Link to="/ai-chat" className="neo-card p-4 text-center hover:bg-[#B4A0FF] transition-colors">
+                  <ChatCircle size={32} className="mx-auto mb-2" weight="duotone" />
+                  <p className="font-semibold text-sm">AI Coach</p>
+                  {!isPremium && <span className="text-xs bg-[#B4A0FF] px-1 rounded">PRO</span>}
+                </Link>
+              </motion.div>
+
               {/* Premium Upsell for Free Users */}
               {!isPremium && (
                 <motion.div 
-                  className="neo-card p-6 bg-[#B4A0FF] mt-6"
+                  className="neo-card p-6 bg-[#B4A0FF] mt-8"
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.5 }}
-                  data-testid="premium-upsell-card"
+                  transition={{ delay: 0.6 }}
                 >
                   <div className="flex flex-col md:flex-row items-center gap-6">
-                    <img
-                      src="https://static.prod-images.emergentagent.com/jobs/70d58a3c-0d12-437f-9313-14832ce95456/images/a3e2993f2f28741dc257742059dde4b019d402b66f226e735adf7c4b040cbbd0.png"
-                      alt="AI Insights"
-                      className="w-32 h-32 rounded-lg border-2 border-[#0A0A0A]"
-                    />
                     <div className="flex-1">
-                      <h3 className="text-xl font-bold mb-2">Unlock AI-Powered Insights</h3>
+                      <h3 className="text-xl font-bold mb-2">Unlock AI-Powered Features</h3>
                       <p className="text-[#4A4A4A] mb-4">
-                        Get personalized budgeting tips, spending analysis, and smart savings recommendations powered by AI.
+                        Get personalized budgeting tips, loan stretch predictions, and smart savings recommendations.
                       </p>
                       <Link to="/settings">
-                        <Button className="neo-btn bg-[#0A0A0A] text-white" data-testid="upgrade-premium-button">
+                        <Button className="neo-btn bg-[#0A0A0A] text-white">
                           Upgrade to Premium
                         </Button>
                       </Link>
@@ -534,4 +775,4 @@ export default function Dashboard() {
   );
 }
 
-export { Sidebar, EXPENSE_CATEGORIES, INCOME_CATEGORIES };
+export { Sidebar, MobileNav, EXPENSE_CATEGORIES, INCOME_CATEGORIES };

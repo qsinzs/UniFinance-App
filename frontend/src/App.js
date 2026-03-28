@@ -14,6 +14,12 @@ import SavingsPage from "./pages/SavingsPage";
 import InsightsPage from "./pages/InsightsPage";
 import SettingsPage from "./pages/SettingsPage";
 import AuthCallback from "./pages/AuthCallback";
+import SemesterBudgetPage from "./pages/SemesterBudgetPage";
+import HousematePage from "./pages/HousematePage";
+import DiscountsPage from "./pages/DiscountsPage";
+import LocalCostsPage from "./pages/LocalCostsPage";
+import GuardianViewPage from "./pages/GuardianViewPage";
+import AIChatPage from "./pages/AIChatPage";
 
 // Protected Route Component
 function ProtectedRoute({ children }) {
@@ -31,7 +37,6 @@ function ProtectedRoute({ children }) {
     );
   }
 
-  // If user data was passed from AuthCallback, use it
   if (location.state?.user) {
     return children;
   }
@@ -57,6 +62,7 @@ function AppRouter() {
       <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      <Route path="/guardian/:shareToken" element={<GuardianViewPage />} />
       <Route
         path="/dashboard"
         element={
@@ -82,6 +88,14 @@ function AppRouter() {
         }
       />
       <Route
+        path="/semester"
+        element={
+          <ProtectedRoute>
+            <SemesterBudgetPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/savings"
         element={
           <ProtectedRoute>
@@ -90,10 +104,42 @@ function AppRouter() {
         }
       />
       <Route
+        path="/housemates"
+        element={
+          <ProtectedRoute>
+            <HousematePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/discounts"
+        element={
+          <ProtectedRoute>
+            <DiscountsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/local-costs"
+        element={
+          <ProtectedRoute>
+            <LocalCostsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/insights"
         element={
           <ProtectedRoute>
             <InsightsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/ai-chat"
+        element={
+          <ProtectedRoute>
+            <AIChatPage />
           </ProtectedRoute>
         }
       />
