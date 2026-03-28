@@ -210,7 +210,7 @@ function Sidebar() {
   }, []);
 
   return (
-    <aside className="sidebar-desktop fixed left-0 top-0 h-full w-64 bg-white border-r-2 border-[#0A0A0A] p-4 flex flex-col z-40 overflow-y-auto">
+    <aside className="sidebar-desktop hidden md:flex fixed left-0 top-0 h-full w-64 bg-white border-r-2 border-[#0A0A0A] p-4 flex-col z-40 overflow-y-auto">
       <div className="flex items-center gap-2 mb-6">
         <div className="w-10 h-10 bg-[#B4F8C8] border-2 border-[#0A0A0A] rounded-lg flex items-center justify-center">
           <Wallet size={24} weight="duotone" />

@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
-import { Sidebar, EXPENSE_CATEGORIES } from './Dashboard';
+import { Sidebar, MobileNav, EXPENSE_CATEGORIES } from './Dashboard';
 import axios from 'axios';
 import { motion } from 'framer-motion';
 import { 
   ChartPie, 
   Plus,
   CurrencyGbp,
-  Warning
+  Warning,
+  List
 } from '@phosphor-icons/react';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -36,6 +37,7 @@ export default function BudgetsPage() {
   const [category, setCategory] = useState('');
   const [limit, setLimit] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const now = new Date();
   const currentMonth = now.getMonth() + 1;
@@ -105,8 +107,14 @@ export default function BudgetsPage() {
   return (
     <div className="min-h-screen bg-[#FAF9F6]">
       <Sidebar />
+      <MobileNav isOpen={mobileNavOpen} setIsOpen={setMobileNavOpen} />
       
-      <main className="ml-64 p-8" data-testid="budgets-page">
+      <main className="md:ml-64 p-4 md:p-8" data-testid="budgets-page">
+        <div className="flex items-center gap-3 mb-2 md:hidden">
+          <Button variant="ghost" size="icon" onClick={() => setMobileNavOpen(true)} data-testid="mobile-nav-toggle">
+            <List size={24} />
+          </Button>
+        </div>
         <div className="max-w-4xl mx-auto">
           {/* Header */}
           <div className="flex justify-between items-center mb-8">

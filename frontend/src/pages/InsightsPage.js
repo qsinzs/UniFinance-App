@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Sidebar } from './Dashboard';
+import { Sidebar, MobileNav } from './Dashboard';
 import { useAuth } from '../contexts/AuthContext';
 import axios from 'axios';
 import { motion } from 'framer-motion';
@@ -9,7 +9,8 @@ import {
   Lightning,
   ChatCircleDots,
   CurrencyGbp,
-  Lock
+  Lock,
+  List
 } from '@phosphor-icons/react';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -23,6 +24,7 @@ export default function InsightsPage() {
   const [loading, setLoading] = useState(false);
   const [insight, setInsight] = useState(null);
   const [context, setContext] = useState(null);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const handleAskAI = async (e) => {
     e.preventDefault();
@@ -58,8 +60,14 @@ export default function InsightsPage() {
     return (
       <div className="min-h-screen bg-[#FAF9F6]">
         <Sidebar />
+        <MobileNav isOpen={mobileNavOpen} setIsOpen={setMobileNavOpen} />
         
-        <main className="ml-64 p-8" data-testid="insights-page-locked">
+        <main className="md:ml-64 p-4 md:p-8" data-testid="insights-page-locked">
+          <div className="flex items-center gap-3 mb-2 md:hidden">
+            <Button variant="ghost" size="icon" onClick={() => setMobileNavOpen(true)} data-testid="mobile-nav-toggle">
+              <List size={24} />
+            </Button>
+          </div>
           <div className="max-w-2xl mx-auto">
             <motion.div 
               className="neo-card p-8 text-center"
@@ -123,8 +131,14 @@ export default function InsightsPage() {
   return (
     <div className="min-h-screen bg-[#FAF9F6]">
       <Sidebar />
+      <MobileNav isOpen={mobileNavOpen} setIsOpen={setMobileNavOpen} />
       
-      <main className="ml-64 p-8" data-testid="insights-page">
+      <main className="md:ml-64 p-4 md:p-8" data-testid="insights-page">
+        <div className="flex items-center gap-3 mb-2 md:hidden">
+          <Button variant="ghost" size="icon" onClick={() => setMobileNavOpen(true)} data-testid="mobile-nav-toggle">
+            <List size={24} />
+          </Button>
+        </div>
         <div className="max-w-3xl mx-auto">
           {/* Header */}
           <div className="mb-8">

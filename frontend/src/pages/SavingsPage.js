@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Sidebar } from './Dashboard';
+import { Sidebar, MobileNav } from './Dashboard';
 import axios from 'axios';
 import { motion } from 'framer-motion';
 import { 
@@ -8,7 +8,8 @@ import {
   CurrencyGbp,
   Target,
   Trash,
-  Gift
+  Gift,
+  List
 } from '@phosphor-icons/react';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -41,6 +42,7 @@ const GOAL_COLORS = ['#B4F8C8', '#FFAEBC', '#FBE7C6', '#A0E7E5', '#CDB4DB', '#B4
 export default function SavingsPage() {
   const [goals, setGoals] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   
   // Create goal dialog
   const [createOpen, setCreateOpen] = useState(false);
@@ -131,8 +133,14 @@ export default function SavingsPage() {
   return (
     <div className="min-h-screen bg-[#FAF9F6]">
       <Sidebar />
+      <MobileNav isOpen={mobileNavOpen} setIsOpen={setMobileNavOpen} />
       
-      <main className="ml-64 p-8" data-testid="savings-page">
+      <main className="md:ml-64 p-4 md:p-8" data-testid="savings-page">
+        <div className="flex items-center gap-3 mb-2 md:hidden">
+          <Button variant="ghost" size="icon" onClick={() => setMobileNavOpen(true)} data-testid="mobile-nav-toggle">
+            <List size={24} />
+          </Button>
+        </div>
         <div className="max-w-4xl mx-auto">
           {/* Header */}
           <div className="flex justify-between items-center mb-8">

@@ -2614,6 +2614,18 @@ async def startup():
             "created_at": datetime.now(timezone.utc)
         })
         logger.info(f"Admin user created: {admin_email}")
+    elif existing.get("subscription_tier") != "premium" or existing.get("role") != "admin":
+        await db.users.update_one(
+            {"email": admin_email},
+            {"$set": {
+                "subscription_tier": "premium",
+                "role": "admin",
+                "is_student_verified": True,
+                "university": "University of Brighton",
+                "password_hash": hash_password(admin_password)
+            }}
+        )
+        logger.info(f"Admin user updated to premium: {admin_email}")
     
     # Write test credentials
     creds_path = Path("/app/memory/test_credentials.md")
