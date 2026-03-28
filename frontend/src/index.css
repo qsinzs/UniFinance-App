@@ -1,115 +1,232 @@
+@import url('https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600;700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* Cabinet Grotesk - Using a similar alternative since it's a paid font */
+@font-face {
+  font-family: 'Cabinet Grotesk';
+  src: url('https://fonts.cdnfonts.com/s/91271/CabinetGrotesk-Extrabold.woff') format('woff');
+  font-weight: 800;
+  font-style: normal;
+}
+
+:root {
+  /* StudentBudget Neo-Brutalist Palette */
+  --background: #FAF9F6;
+  --text-primary: #0A0A0A;
+  --text-secondary: #4A4A4A;
+  --primary: #B4F8C8;
+  --secondary: #FFAEBC;
+  --accent-yellow: #FBE7C6;
+  --accent-blue: #A0E7E5;
+  --accent-purple: #CDB4DB;
+  --premium-purple: #B4A0FF;
+  --border: #0A0A0A;
+  --surface: #FFFFFF;
+  
+  /* Category colors */
+  --food: #B4F8C8;
+  --rent: #FFAEBC;
+  --textbooks: #FBE7C6;
+  --transport: #A0E7E5;
+  --entertainment: #CDB4DB;
+}
+
+* {
+  box-sizing: border-box;
+}
+
 body {
-    margin: 0;
-    font-family:
-        -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen",
-        "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue",
-        sans-serif;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
+  margin: 0;
+  font-family: 'Figtree', -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background-color: var(--background);
+  color: var(--text-primary);
 }
 
-code {
-    font-family:
-        source-code-pro, Menlo, Monaco, Consolas, "Courier New", monospace;
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'Cabinet Grotesk', 'Figtree', sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+/* Neo-Brutalist Card */
+.neo-card {
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 0.5rem;
+  box-shadow: 4px 4px 0px 0px rgba(10, 10, 10, 1);
+  transition: all 0.2s ease-out;
+}
+
+.neo-card:hover {
+  box-shadow: 6px 6px 0px 0px rgba(10, 10, 10, 1);
+  transform: translate(-2px, -2px);
+}
+
+/* Neo-Brutalist Button */
+.neo-btn {
+  background: var(--primary);
+  border: 2px solid var(--border);
+  border-radius: 0.5rem;
+  box-shadow: 4px 4px 0px 0px rgba(10, 10, 10, 1);
+  font-family: 'Figtree', sans-serif;
+  font-weight: 600;
+  padding: 0.75rem 1.5rem;
+  cursor: pointer;
+  transition: all 0.2s ease-out;
+}
+
+.neo-btn:hover {
+  box-shadow: 6px 6px 0px 0px rgba(10, 10, 10, 1);
+  transform: translate(-2px, -2px);
+}
+
+.neo-btn:active {
+  box-shadow: 2px 2px 0px 0px rgba(10, 10, 10, 1);
+  transform: translate(2px, 2px);
+}
+
+.neo-btn-secondary {
+  background: var(--secondary);
+}
+
+.neo-btn-purple {
+  background: var(--premium-purple);
+}
+
+/* Neo-Brutalist Input */
+.neo-input {
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.75rem 1rem;
+  font-family: 'Figtree', sans-serif;
+  font-size: 1rem;
+  transition: all 0.2s ease-out;
+  width: 100%;
+}
+
+.neo-input:focus {
+  outline: none;
+  box-shadow: 4px 4px 0px 0px rgba(10, 10, 10, 1);
+}
+
+/* Progress bar */
+.neo-progress {
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 9999px;
+  height: 1.5rem;
+  overflow: hidden;
+}
+
+.neo-progress-fill {
+  height: 100%;
+  border-right: 2px solid var(--border);
+  transition: width 0.3s ease-out;
+}
+
+/* Category colors */
+.category-food { background-color: var(--food); }
+.category-rent { background-color: var(--rent); }
+.category-textbooks { background-color: var(--textbooks); }
+.category-transport { background-color: var(--transport); }
+.category-entertainment { background-color: var(--entertainment); }
+.category-utilities { background-color: var(--accent-blue); }
+.category-other { background-color: #E5E5E5; }
+
+/* Income categories */
+.category-student_loan { background-color: var(--primary); }
+.category-part_time_job { background-color: var(--accent-blue); }
+.category-grants { background-color: var(--accent-yellow); }
+.category-allowance { background-color: var(--accent-purple); }
+
+/* Premium badge */
+.premium-badge {
+  background: linear-gradient(135deg, var(--premium-purple), #8B7AFF);
+  border: 2px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* Animation */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fadeInUp {
+  animation: fadeInUp 0.5s ease-out forwards;
+}
+
+.animate-delay-100 { animation-delay: 0.1s; }
+.animate-delay-200 { animation-delay: 0.2s; }
+.animate-delay-300 { animation-delay: 0.3s; }
+.animate-delay-400 { animation-delay: 0.4s; }
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--background);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--text-secondary);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-primary);
+}
+
+/* Shadcn overrides for Neo-Brutalist */
+@layer base {
+  :root {
+    --background: 48 33% 97%;
+    --foreground: 0 0% 4%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 4%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 4%;
+    --primary: 145 88% 84%;
+    --primary-foreground: 0 0% 4%;
+    --secondary: 350 100% 84%;
+    --secondary-foreground: 0 0% 4%;
+    --muted: 48 33% 94%;
+    --muted-foreground: 0 0% 29%;
+    --accent: 48 75% 88%;
+    --accent-foreground: 0 0% 4%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 0 0% 4%;
+    --input: 0 0% 4%;
+    --ring: 0 0% 4%;
+    --radius: 0.5rem;
+  }
 }
 
 @layer base {
-    :root {
-        --background: 0 0% 100%;
-        --foreground: 0 0% 3.9%;
-        --card: 0 0% 100%;
-        --card-foreground: 0 0% 3.9%;
-        --popover: 0 0% 100%;
-        --popover-foreground: 0 0% 3.9%;
-        --primary: 0 0% 9%;
-        --primary-foreground: 0 0% 98%;
-        --secondary: 0 0% 96.1%;
-        --secondary-foreground: 0 0% 9%;
-        --muted: 0 0% 96.1%;
-        --muted-foreground: 0 0% 45.1%;
-        --accent: 0 0% 96.1%;
-        --accent-foreground: 0 0% 9%;
-        --destructive: 0 84.2% 60.2%;
-        --destructive-foreground: 0 0% 98%;
-        --border: 0 0% 89.8%;
-        --input: 0 0% 89.8%;
-        --ring: 0 0% 3.9%;
-        --chart-1: 12 76% 61%;
-        --chart-2: 173 58% 39%;
-        --chart-3: 197 37% 24%;
-        --chart-4: 43 74% 66%;
-        --chart-5: 27 87% 67%;
-        --radius: 0.5rem;
-    }
-    .dark {
-        --background: 0 0% 3.9%;
-        --foreground: 0 0% 98%;
-        --card: 0 0% 3.9%;
-        --card-foreground: 0 0% 98%;
-        --popover: 0 0% 3.9%;
-        --popover-foreground: 0 0% 98%;
-        --primary: 0 0% 98%;
-        --primary-foreground: 0 0% 9%;
-        --secondary: 0 0% 14.9%;
-        --secondary-foreground: 0 0% 98%;
-        --muted: 0 0% 14.9%;
-        --muted-foreground: 0 0% 63.9%;
-        --accent: 0 0% 14.9%;
-        --accent-foreground: 0 0% 98%;
-        --destructive: 0 62.8% 30.6%;
-        --destructive-foreground: 0 0% 98%;
-        --border: 0 0% 14.9%;
-        --input: 0 0% 14.9%;
-        --ring: 0 0% 83.1%;
-        --chart-1: 220 70% 50%;
-        --chart-2: 160 60% 45%;
-        --chart-3: 30 80% 55%;
-        --chart-4: 280 65% 60%;
-        --chart-5: 340 75% 55%;
-    }
-}
-
-@layer base {
-    * {
-        @apply border-border;
-    }
-    body {
-        @apply bg-background text-foreground;
-    }
-}
-
-@layer base {
-    [data-debug-wrapper="true"] {
-        display: contents !important;
-    }
-
-    [data-debug-wrapper="true"] > * {
-        margin-left: inherit;
-        margin-right: inherit;
-        margin-top: inherit;
-        margin-bottom: inherit;
-        padding-left: inherit;
-        padding-right: inherit;
-        padding-top: inherit;
-        padding-bottom: inherit;
-        column-gap: inherit;
-        row-gap: inherit;
-        gap: inherit;
-        border-left-width: inherit;
-        border-right-width: inherit;
-        border-top-width: inherit;
-        border-bottom-width: inherit;
-        border-left-style: inherit;
-        border-right-style: inherit;
-        border-top-style: inherit;
-        border-bottom-style: inherit;
-        border-left-color: inherit;
-        border-right-color: inherit;
-        border-top-color: inherit;
-        border-bottom-color: inherit;
-    }
+  * {
+    @apply border-[#0A0A0A];
+  }
+  body {
+    @apply bg-[#FAF9F6] text-[#0A0A0A];
+  }
 }
